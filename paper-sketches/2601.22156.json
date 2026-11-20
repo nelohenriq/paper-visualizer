@@ -1,0 +1,194 @@
+{
+  "title": "Hybrid Linear Attention Done Right: Efficient Distillation and Effective Architectures for Extremely Long Contexts",
+  "authors": ["Yingfa Chen", "Zhen Leng Thai", "Zihan Zhou", "Zhu Zhang", "Xingyu Shen", "Shuo Wang", "Chaojun Xiao", "Xu Han", "Zhiyuan Liu"],
+  "venue": "arXiv 2601.22156 · ICML (as listed in the paper's keywords)",
+  "url": "https://arxiv.org/abs/2601.22156",
+  "tldr": "A Transformer like Qwen3 can be turned into a faster attention-plus-RNN hybrid with only 2.3B training tokens, and a new position-encoding recipe (HyPE) lets that hybrid keep working on contexts far longer than it was trained on.",
+  "categories": ["cs.CL", "cs.AI", "cs.LG"],
+  "suggestions": [
+    { "title": "End-to-End Test-Time Training for Long Context", "url": "https://arxiv.org/abs/2512.23675", "year": 2025 },
+    { "title": "MiniCPM-SALA: Hybridizing Sparse and Linear Attention for Efficient Long-Context Modeling", "url": "https://arxiv.org/abs/2602.11761", "year": 2026 },
+    { "title": "LAWCAT: Efficient Distillation from Quadratic to Linear Attention with Convolution across Tokens for Long Context Modeling", "url": "https://arxiv.org/abs/2509.18467", "year": 2025 },
+    { "title": "Long-Context Aware Upcycling: A New Frontier for Hybrid LLM Scaling", "url": "https://arxiv.org/abs/2604.24715", "year": 2026 },
+    { "title": "RADLADS: Rapid Attention Distillation to Linear Attention Decoders at Scale", "url": "https://arxiv.org/abs/2505.03005", "year": 2025 }
+  ],
+  "motifs": ["layers", "tokens", "cycle", "matrix", "chart", "gear"],
+  "scoreboard": [
+    { "value": "2.3B", "label": "training tokens for the whole conversion", "note": "less than 0.01% of Qwen3's pre-training data; prior methods use 7B–400B (Table 1, abstract)" },
+    { "value": "3.0×", "label": "decoding speedup at 512K context", "note": "HypeNet vs Qwen3-1.7B; at 1M context Qwen3 runs out of GPU memory (§6.6)" },
+    { "value": "3.4×", "label": "prefilling speedup at 512K context", "note": "HypeNet vs Qwen3-1.7B (§6.6)" },
+    { "value": "99.8", "label": "NIAH-Single-1 accuracy at 256K", "note": "Qwen3-1.7B teacher 17.0, Jet-Nemotron 0.0, KL-LS 14.8 (Table 2)" },
+    { "value": "93.5%", "label": "NIAH accuracy at 64× the training length", "note": "500M HypeNet trained from scratch with HyPE (§6.3)" },
+    { "value": "25%", "label": "of layers kept as softmax attention", "note": "k = ⌊L/4⌋, the rest become RNN layers (§4.3)" }
+  ],
+  "bigPicture": [
+    { "label": "Problem", "text": "Hybrid attention-RNN models are fast on long text but costly to pre-train, and distilled ones fail at long contexts." },
+    { "label": "HALO", "text": "A 3-stage distillation recipe with a cheap rule for picking which attention layers to keep." },
+    { "label": "HypeNet", "text": "RoPE in the RNN layers, NoPE in the attention layers, plus logit scaling and small architecture tweaks." },
+    { "label": "Convert", "text": "Apply both to Qwen3 1.7B/4B/8B using FineWeb-edu data." },
+    { "label": "Result", "text": "Near-teacher commonsense scores, much better recall at 128K–256K, and large speedups at 512K." }
+  ],
+  "panels": [
+    {
+      "title": "The setup: layers, attention and RNN mixers",
+      "ref": "§3, Eq. 1–4",
+      "flow": [
+        { "label": "Mixer", "text": "Each layer = token mixer + MLP, both with residuals" },
+        { "label": "Attention", "text": "Softmax attention: cost grows quadratically with length" },
+        { "label": "RNN", "text": "Fixed-size state S_t updated per token: linear cost" }
+      ],
+      "notes": [
+        "A hybrid picks, per layer, attention (set I_attn) or an RNN",
+        "RNN class covered: S_t = F_t S_{t-1} + k_tᵀ v_t, with Mamba2 and Gated DeltaNet as examples",
+        "Pure RNNs underperform on recall-intensive tasks; hybrids close the gap",
+        "Goal: choose which attention layers to keep without adding more of them"
+      ],
+      "equations": ["\\mathbf{S}_{t}=\\mathbf{F}_{t}\\mathbf{S}_{t-1}+\\mathbf{k}_{t}^{\\top}\\mathbf{v}_{t},\\quad \\mathbf{y}_{t}=\\mathbf{q}_{t}\\mathbf{S}_{t}\\mathbf{W}_{o}^{\\top}"]
+    },
+    {
+      "title": "HALO: the distillation pipeline",
+      "ref": "§4, Fig. 2, Table 5, Table 8",
+      "flow": [
+        { "label": "Transfer", "text": "Copy Q/K/V/O weights of each attention layer into a new RNN layer" },
+        { "label": "Stage 1", "text": "Train each RNN layer alone to match its attention layer's output (MSE)" },
+        { "label": "Select", "text": "Choose which layers stay attention" },
+        { "label": "Stage 2", "text": "End-to-end KL distillation from the Transformer teacher" },
+        { "label": "Stage 3", "text": "Long-context finetuning" }
+      ],
+      "notes": [
+        "Adapted from RADLADS, which converts to pure RNNs",
+        "Stage 1: 320M tokens, context 512, LR 1e-3→1e-5; only RNN layers train",
+        "Stage 2: 1B tokens, context 512, cosine LR from a per-size η_stage2 to 1e-5",
+        "Stage 3: 1B tokens, context 16K, constant LR 1e-5, 500 steps",
+        "Total 2.3B tokens, 2.5e19 FLOPs, 91.1 A800 GPU-hours for Qwen3-1.7B (Table 8)",
+        "Ablation (Table 9): more stage-1 data than 320M did not help; RADLADS' stage-2 LR was suboptimal"
+      ],
+      "equations": ["\\mathcal{L}_{\\text{stage 1}}^{(l)}=\\text{MSE}\\left(\\mathbf{Y}^{(l)}_{\\text{teacher}},\\text{RNN}^{(l)}\\left(\\mathbf{X}^{(l-1)}\\right)\\right)", "\\mathcal{L}_{\\text{stage 2}}=D_{\\text{KL}}\\left(f_{\\text{orig}}(\\mathbf{X})\\|f_{\\text{hybrid}}(\\mathbf{X})\\right)"]
+    },
+    {
+      "title": "Which attention layers to keep",
+      "ref": "§4.3, §6.5, Eq. 8–9, Table 4, Table 7",
+      "flow": [
+        { "label": "Swap one", "text": "Replace layer i by its stage-1 RNN: model M(i)" },
+        { "label": "Score", "text": "Big recall drop, small commonsense (CSR) drop = important" },
+        { "label": "Top-k", "text": "Keep the k = ⌊L/4⌋ highest-scoring layers" }
+      ],
+      "notes": [
+        "Recall measured on SQuAD, FDA, SWDE; CSR on HellaSwag, ARC-Easy, ARC-Challenge",
+        "Needs only inference: 234M tokens (8.36M-token eval tasks), no extra distillation runs",
+        "KL-LS in contrast reruns distillation per layer: 700M×L + 600M tokens",
+        "Qwen3-1.7B picks: layers 3, 21, 2, 9, 25, 6, 8 (Table 7)",
+        "Table 4: evenly spreading attention layers or using RNN-only does much worse at long context (RNN-only: 0.0 at 64K+)"
+      ],
+      "equations": ["s_{i}=\\frac{\\max_{i}\\left[\\mathcal{R}\\left(M^{(i)}\\right)\\right]-\\mathcal{R}\\left(M^{(i)}\\right)}{\\max_{i}\\left[\\mathcal{C}\\left(M^{(i)}\\right)\\right]-\\mathcal{C}\\left(M^{(i)}\\right)+\\epsilon}"]
+    },
+    {
+      "title": "HyPE: hybrid position encoding",
+      "ref": "§5.1, §6.3, Fig. 4, Fig. 8, Eq. 11",
+      "flow": [
+        { "label": "RNN layers", "text": "Use RoPE: rich local position information" },
+        { "label": "Attn layers", "text": "Use NoPE: generalise to longer lengths" },
+        { "label": "Scale logits", "text": "Multiply attention logits by log_a(t + a) at inference" }
+      ],
+      "notes": [
+        "Why: RNNs have a limited receptive field, so they handle short-range dependencies and long range falls to attention",
+        "Beyond that field the RNN layers do not depend on length, so length generalization rests on the NoPE attention layers",
+        "Attention entropy rises with length; the scaling counteracts it and costs almost no runtime",
+        "a is tuned after training on pre-training documents: 500 / 600 / 900 for 2B / 5B / 9B",
+        "Fig. 8: no scaling generalises poorly, constant 1.5 helps, position-dependent scaling is best",
+        "Fig. 4: HyPE beats all-RoPE, all-NoPE, attention-RoPE+RNN-NoPE and SWAN-GPT in from-scratch 500M models",
+        "From scratch, 93.5% NIAH at 64× training length"
+      ],
+      "equations": ["\\text{softmax}\\left(\\frac{s_{t}\\mathbf{q}_{t}\\mathbf{K}}{\\sqrt{d_{h}}}\\right),\\quad s_{t}=\\log_{a}(t+a)"]
+    },
+    {
+      "title": "HypeNet: other architecture changes",
+      "ref": "§5.2–5.3, Fig. 3, Eq. 12–14, Appendix A, Table 3",
+      "flow": [
+        { "label": "➊ HyPE", "text": "RoPE in RNN, NoPE in attention" },
+        { "label": "➋ QK-norm", "text": "Normalise q and k in RNN layers" },
+        { "label": "➌ GQA→MHA", "text": "Clone KV weights so each RNN head has its own" },
+        { "label": "➍ Output gate", "text": "Sigmoid gate on the mixer output, in RNN and attention layers" }
+      ],
+      "notes": [
+        "➌ and ➍ add parameters: HypeNet is about 10% larger than its base model",
+        "RNN layers have no KV cache, so un-sharing KV heads costs no memory there",
+        "Attention-layer output gate is added at the start of stage 2, since attention is untrained in stage 1",
+        "Short convolutions are skipped: no gain at 8B and no convergence at 1.7B (Appendix D)",
+        "Table 3 (128K NIAH): full 79.9; w/o RNN RoPE 47.9; w/ attention RoPE 19.7; w/o QK-norm 17.3; w/o RNN output gate 74.5",
+        "Exception in Table 3: removing GQA→MHA scores 83.5 at 128K, above the full model, but lower at 4K–16K"
+      ],
+      "equations": ["\\mathbf{y}_{t}=\\left(\\text{Norm}(\\mathbf{o}_{t})\\odot\\mathbf{z}_{t}\\right)\\mathbf{W}_{o}^{\\top},\\quad \\mathbf{z}_{t}=\\sigma(\\mathbf{x}_{t}\\mathbf{W}_{z})"]
+    },
+    {
+      "title": "Which RNN mixer?",
+      "ref": "§5.3, §6.3, Fig. 5, Fig. 7, Appendix E.1, G, Eq. 19",
+      "notes": [
+        "HypeNet works with any mixer that takes Q, K, V: Lightning Attention, Mamba2, GLA, GDN, RWKV-7",
+        "Lightning Attention gives the best length generalization (Fig. 5) despite the simplest update rule",
+        "Possible reason: its forget gate is data-independent; data-dependent gates may hurt length generalization (the paper's explanation)",
+        "It is also much faster than other mixers, comparable to a 512-window sliding attention (Fig. 7)",
+        "Forget gate per head: γ_h = exp(−2^(−8h/H)), without the original layer-specific rescaling",
+        "Failed attempt: converting to Kimi Delta Attention did not converge (gradient norm became inf)"
+      ],
+      "equations": ["\\gamma_{h}=\\exp\\left(-2^{-8h/H}\\right)\\in(0,1)"]
+    },
+    {
+      "title": "Experiments: setup and efficiency",
+      "ref": "§6.1, §6.6, Fig. 1, Fig. 6, Table 6",
+      "notes": [
+        "Base models: Qwen3 1.7B, 4B, 8B, giving HypeNet-2B, 5B, 9B",
+        "Data: random samples from the 10B subset of FineWeb-edu",
+        "Metrics: CSR (zero-shot suite, 7 tasks) and NIAH (mean of RULER NIAH-Single-1/2/3)",
+        "Qwen3 evaluated with YaRN beyond its 40,960-token default limit",
+        "Efficiency on one A800, batch size 1, BF16",
+        "Fig. 1: better performance-efficiency tradeoff than Qwen3 at 128K; the gap grows with context",
+        "Up to 3.0× decoding and 3.4× prefilling speedup at 512K; Qwen3-1.7B out of memory at 1M"
+      ]
+    },
+    {
+      "title": "Appendix: from-scratch ablations",
+      "ref": "Appendix H, Tables 12–15",
+      "notes": [
+        "500M-parameter models, 20B FineWeb-edu tokens, context 4096, GPT-2 tokenizer",
+        "HypeNet pattern: Attn → RNN → RNN → RNN (25% attention)",
+        "Baselines: Transformer (28 full attention layers) and SWAN-GPT (7 full + 21 sliding-window, window 512)",
+        "Logit scaling base a differs per variant (e.g. Lightning 300, GDN 200, GLA 500)"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "Long-context recall (RULER NIAH-Single accuracy, %) of distilled hybrids vs the Qwen3-1.7B teacher, trimmed to the 128K and 256K columns",
+    "ref": "Table 2",
+    "columns": ["Model", "Tokens", "S1 128K", "S1 256K", "S2 128K", "S2 256K", "S3 128K", "S3 256K"],
+    "rows": [
+      ["Qwen3 1.7B (teacher, YaRN)", "-", "96.4", "17.0", "24.8", "19.2", "14.8", "19.0"],
+      ["Jet-Nemotron 2B", "400B", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0"],
+      ["KL-LS (GDN) 3B", "25B", "68.4", "14.8", "28.2", "10.4", "24.8", "11.0"],
+      ["HypeNet + HALO 2B (ours)", "2.3B", "99.8", "99.8", "97.8", "86.2", "44.8", "48.8"]
+    ],
+    "highlight": 3
+  },
+  "limitations": [
+    "Conversion uses FineWeb-Edu, which is pre-training-style data, so instruction-following and alignment behaviours from post-training may be diminished; recovering them is left open",
+    "The conversion protocol is designed for Transformer-based architectures; other architectures need further investigation",
+    "Converted CSR score is below the teacher (55.9 vs 58.5 for 1.7B, Table 4)",
+    "On NIAH-Single-3 at 128K–256K HypeNet scores 44.8 and 48.8, and on Single-1 at 32K–64K the teacher is near perfect, so the gains are not uniform (Table 2)",
+    "Layer-selection comparisons swap only the selection step into HALO; the competitors' full pipelines were not run (§6.5)",
+    "Table 6 lists HypeNet-2B as 7 RNN and 21 attention layers, which contradicts the 25%-attention rule in §4.3 and Table 13 (21 RNN, 7 attention); likely swapped labels (not stated in the paper)",
+    "Evaluation is on recall tasks and CSR; no instruction-following, reasoning or generation-quality benchmarks are reported (not stated in the paper)"
+  ],
+  "glossary": [
+    { "term": "Hybrid model", "def": "A language model that mixes softmax attention layers with RNN-style layers." },
+    { "term": "Softmax attention", "def": "Standard Transformer mixing: every token looks at all earlier tokens, so cost grows quadratically with length." },
+    { "term": "Linear attention / RNN mixer", "def": "Keeps a fixed-size state updated per token, so cost grows linearly with length." },
+    { "term": "RoPE", "def": "Rotary position encoding: rotates queries and keys by a position-dependent angle." },
+    { "term": "NoPE", "def": "Attention with no explicit position encoding; tends to generalise better to longer inputs." },
+    { "term": "Length generalization", "def": "How well a model keeps working on inputs longer than it was trained on." },
+    { "term": "NIAH", "def": "Needle-in-a-Haystack: retrieve a planted fact from a long distractor text; here the mean of RULER NIAH-Single-1/2/3." },
+    { "term": "CSR", "def": "Commonsense reasoning: a suite of zero-shot tasks such as ARC, HellaSwag, PIQA, MMLU." },
+    { "term": "Knowledge distillation", "def": "Training a student to match a teacher's outputs, here via KL divergence." },
+    { "term": "GQA", "def": "Grouped-query attention: several query heads share one set of keys and values to shrink the KV cache." },
+    { "term": "Lightning Attention", "def": "A linear attention with a fixed, data-independent forget gate per head." }
+  ]
+}

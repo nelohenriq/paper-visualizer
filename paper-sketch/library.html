@@ -454,6 +454,9 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     // "new since your last visit": ids this browser hasn't been shown before
     let seen; try { seen = new Set(JSON.parse(store.get("ps-seen") || "null")); } catch { seen = null; }
     const firstVisit = !store.get("ps-seen");
+    // discover.json is refreshed twice a day, so its "sketched" flag misses newer sketches: ask the library itself
+    const done = c => !!(c.sketched || byId[libId(c.id)]);
+    const newFirst = list => list.map(c => ({ ...c, sketched: done(c) })).sort((a, b) => a.sketched - b.sketched); // stable: keeps the ranking
     const card = c => {
       const prompt = "sketch this paper " + c.url, fresh = !firstVisit && seen && !seen.has(c.id);
       let action;
@@ -481,7 +484,7 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
       disc.trending.forEach(c => ids.push(c.id));
       sections.push(h("section", { class: "d-sec" }, h("h3", {}, "Trending this week"),
         h("p", { class: "d-meta" }, "Most upvoted on Hugging Face Daily Papers" + (disc.followed ? ", only in the topics you follow" : disc.personal ? ", your categories first" : "")),
-        h("div", { class: "tiles" }, disc.trending.map(card))));
+        h("div", { class: "tiles" }, newFirst(disc.trending).map(card))));
     }
     for (const c of disc.categories) {
       c.picks.forEach(p => ids.push(p.id));
@@ -489,7 +492,7 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
       sections.push(h("section", { class: "d-sec" }, h("h3", {}, (c.source === "new" ? "New in " : "Recent in ") + c.name),
         h("p", { class: "d-meta" }, h("span", {}, meta), c.lastSketched ? h("span", {}, "you last sketched here " + ago(c.lastSketched)) : null,
           h("a", { href: c.listUrl, target: "_blank", rel: "noopener" }, "See all on arXiv")),
-        c.picks.length ? h("div", { class: "picks" }, c.picks.map(card)) : h("p", { class: "empty" }, "Nothing could be fetched for this category today.")));
+        c.picks.length ? h("div", { class: "picks" }, newFirst(c.picks).map(card)) : h("p", { class: "empty" }, "Nothing could be fetched for this category today.")));
     }
     const topicsLine = h("p", { class: "d-meta" },
       h("span", {}, (disc.followed ? "Following: " : "Showing: ") + (disc.topics || []).map(t => t.name).join(", ")),
@@ -684,16 +687,18 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     const y0 = Math.min(...nodes.map(n => n.y - n.h / 2)) - 24, y1 = Math.max(...nodes.map(n => n.y + n.h / 2)) + 24;
     const svg = s("svg", { viewBox: `${x0} ${y0} ${x1 - x0} ${y1 - y0}`, role: "img", "aria-label": "Map of your library" });
     const C = colors(), rc = sketchy(svg), hot = new Map(); // pair key → the elements that stay lit when its panel is open
-    const EDGE = { c: [C.muted, 1.2, null], share: [C.green, 2, null], sug: [C.muted, 1.2, [4, 7]] };
+    // see-through paper boxes, so lines passing underneath stay visible; softer green so papers read first
+    const alpha = (hex, a) => /^#[0-9a-f]{6}$/i.test(hex) ? hex + a : hex;
+    const EDGE = { c: [C.muted, 1.2, null], share: [alpha(C.green, "b3"), 1.4, null], sug: [C.muted, 1.2, [4, 7]] };
     edges.forEach((e, i) => { const [stroke, base, dash] = EDGE[e.kind];
-      const el = rc.line(e.a.x, e.a.y, e.b.x, e.b.y, { stroke, strokeWidth: e.n ? base + Math.min(e.n, 12) * .45 : base, roughness: 1.1, seed: i + 1, ...(dash ? { strokeLineDash: dash } : {}) });
+      const el = rc.line(e.a.x, e.a.y, e.b.x, e.b.y, { stroke, strokeWidth: e.n ? base + Math.min(e.n, 12) * .25 : base, roughness: 1.1, seed: i + 1, ...(dash ? { strokeLineDash: dash } : {}) });
       svg.append(el); if (e.pair) hot.set(e.pair, [el]); });
     const nodeEl = new Map();
     nodes.forEach((n, i) => {
       const o = { roughness: 1.2, bowing: 1, seed: 100 + i, strokeWidth: n.kind === "p" ? 2 : 1.6, fillStyle: "solid" };
       const shape = n.kind === "c" ? rc.ellipse(n.x, n.y, n.w, n.h, { ...o, stroke: C.blue, fill: C.canvas })
         : rc.rectangle(n.x - n.w / 2, n.y - n.h / 2, n.w, n.h, { ...o, stroke: n.kind === "s" ? C.muted : C.ink,
-          fill: n.kind === "p" ? C.mark : C.canvas, ...(n.kind === "s" ? { strokeLineDash: [6, 5] } : {}) });
+          fill: n.kind === "p" ? alpha(C.mark, "80") : C.canvas, ...(n.kind === "s" ? { strokeLineDash: [6, 5] } : {}) });
       const g = s("g", {}, s("title", {}, n.label + (n.tip ? "\n" + n.tip : "")), shape,
         label(n.x, n.y, n.lines, n.lh, { "font-size": n.fs, "font-weight": n.kind === "p" ? 700 : 400, fill: n.kind === "s" ? C.muted : C.ink }));
       let el;
@@ -704,10 +709,20 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
       } else el = n.href ? s("a", { href: n.href, ...(n.ext ? { target: "_blank", rel: "noopener" } : {}) }, g) : g;
       svg.append(el); nodeEl.set(n.key, el);
     });
-    edges.filter(e => e.pair).forEach((e, i) => { // the count on each green line opens its terms
-      const mx = (e.a.x + e.b.x) / 2, my = (e.a.y + e.b.y) / 2, text = `${e.n} shared term${e.n > 1 ? "s" : ""}`, w = text.length * 7.6 + 26;
-      const pill = button(s("g", { class: "pill" }, rc.rectangle(mx - w / 2, my - 14, w, 28, { stroke: C.green, strokeWidth: 2, fill: C.canvas, fillStyle: "solid", roughness: 1, seed: 900 + i }),
-        label(mx, my, [text], 0, { "font-size": 14, "font-weight": 700, fill: C.ink })), () => openPair(e.pair), "Show the terms these two papers share");
+    // each green line's label goes on the first spot along it that overlaps no box and no other label;
+    // with no free spot it shrinks to the bare number (the full text is in its tooltip)
+    const taken = nodes.map(n => ({ x: n.x - n.w / 2, y: n.y - n.h / 2, w: n.w, h: n.h }));
+    const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    edges.filter(e => e.pair).sort((a, b) => b.n - a.n).forEach((e, i) => { // the count on each green line opens its terms
+      const full = `${e.n} shared term${e.n > 1 ? "s" : ""}`, spots = [.5, .4, .6, .3, .7, .22, .78];
+      const place = (text, w) => spots.map(t => ({ text, w, x: e.a.x + (e.b.x - e.a.x) * t - w / 2, y: e.a.y + (e.b.y - e.a.y) * t - 14 }))
+        .map(r => ({ ...r, cost: taken.reduce((c, b) => c + overlap({ x: r.x - 4, y: r.y - 4, w: r.w + 8, h: 36 }, b), 0) }))
+        .sort((a, b) => a.cost - b.cost)[0];
+      let r = place(full, full.length * 7.6 + 26);
+      if (r.cost > 0) { const small = place(String(e.n), 30); if (small.cost < r.cost) r = small; }
+      taken.push({ x: r.x, y: r.y, w: r.w, h: 28 });
+      const pill = button(s("g", { class: "pill" }, rc.rectangle(r.x, r.y, r.w, 28, { stroke: C.green, strokeWidth: 2, fill: C.canvas, fillStyle: "solid", roughness: 1, seed: 900 + i }),
+        label(r.x + r.w / 2, r.y + 14, [r.text], 0, { "font-size": 14, "font-weight": 700, fill: C.ink })), () => openPair(e.pair), full + ": show the terms these two papers share");
       svg.append(pill); hot.get(e.pair).push(pill, nodeEl.get(e.a.key), nodeEl.get(e.b.key));
     });
     const panel = h("aside", { class: "termpanel", "aria-label": "Shared terms" }), grid = h("div", { class: "mapgrid" }, h("div", { class: "mapwrap" }, svg), panel);
