@@ -120,11 +120,11 @@ button:hover { background: var(--mark); }
   function related(p) {
     const lib1 = p.related.map(id => byId[id]).filter(Boolean);
     $("rel").replaceChildren(
-      h("section", { style: "display:grid;gap:10px" }, h("h2", {}, "In your library"),
+      h("section", { style: "display:grid;gap:10px;align-content:start" }, h("h2", {}, "In your library"),
         lib1.length ? lib1.map(r => h("div", { class: "card" }, h("a", { class: "t", href: "#" + encodeURIComponent(r.id) }, r.title), h("p", {}, r.tldr)))
           : h("p", { class: "empty" }, papers.length === 1 ? "This is your only paper so far. Sketch more and related ones will show up here."
             : "Nothing in your library shares a topic with this paper yet.")),
-      h("section", { style: "display:grid;gap:10px" }, h("h2", {}, "Worth sketching next"),
+      h("section", { style: "display:grid;gap:10px;align-content:start" }, h("h2", {}, "Worth sketching next"),
         p.suggestions.length ? p.suggestions.map(s => {
           const prompt = "sketch this paper " + s.url, btn = h("button", { type: "button" }, "Copy prompt");
           btn.addEventListener("click", () => copyPrompt(btn, prompt));
