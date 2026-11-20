@@ -9,3 +9,7 @@ node_modules/
 
 # Local tool config
 .claude/
+
+# Built output: the site is built by CI; per-paper pages are local previews
+site/
+paper-sketches/*.html

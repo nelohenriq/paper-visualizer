@@ -4,6 +4,13 @@
   "venue": "arXiv 1706.03762v7 · NIPS 2017 · Google Brain / Google Research",
   "url": "https://arxiv.org/abs/1706.03762",
   "tldr": "A translation model built only from attention, with no recurrence and no convolution, beats the previous best results (ensembles included) at a fraction of the training cost.",
+  "categories": ["cs.CL", "cs.LG"],
+  "suggestions": [
+    {"title": "Transformer++", "url": "https://arxiv.org/abs/2003.04974", "year": 2020},
+    {"title": "Parallel Attention Mechanisms in Neural Machine Translation", "url": "https://arxiv.org/abs/1810.12427", "year": 2018},
+    {"title": "Syntax-Based Attention Masking for Neural Machine Translation", "url": "https://www.semanticscholar.org/paper/7a7fa90f9bed03b7e3070445547c66137c38f9f5", "year": 2021},
+    {"title": "Recurrent Attention for Neural Machine Translation", "url": "https://www.semanticscholar.org/paper/903fb78627f336841e7689c84d7b2576e9331f0a", "year": 2021}
+  ],
   "motifs": ["matrix", "tokens", "network", "layers", "wave"],
   "scoreboard": [
     {"value": "28.4", "label": "BLEU, English → German", "note": "more than 2 BLEU above the best ensembles (Table 2)"},

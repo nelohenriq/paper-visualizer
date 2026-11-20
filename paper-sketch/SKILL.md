@@ -11,6 +11,7 @@ Files next to this skill:
 - `parse.py` + `.venv/` — local Docling parser: PDF → structured Markdown with tables, LaTeX equations and figure descriptions.
 - `template.html` — the fixed page. Never edit it per paper.
 - `doodles.js` — the subject doodle library, inlined into the page by the build.
+- `build-site.mjs` + `library.html` — the library site: sidebar by category, the sketches, related papers.
 - `build.mjs` — `node build.mjs <paper.json> <out.html>` validates and injects the JSON safely.
 
 ## 1. Get the PDF
@@ -62,6 +63,8 @@ Write `paper-sketches/<name>.json` in the current folder, where `<name>` is the 
 ```text
 {
   title, authors: [..], venue: "arXiv 1706.03762 · NeurIPS 2017", url, tldr,
+  categories?: [code], tags?: [..],                    // library sidebar groups (see step 3b)
+  suggestions?: [{ title, url, year? }],               // library "worth sketching next" (see step 3b)
   motifs?: [name],                                     // 3–6 subject doodles, from the list below
   scoreboard?: [{ value, label, note? }],              // 3–6 headline numbers, all strings
   bigPicture: [{ label, text }],                       // 3–6 stages
@@ -88,6 +91,19 @@ Rules:
 - Write in the paper's language.
 - Never add a claim, number or comparison the paper does not make.
 
+### 3b. Library fields (arXiv papers only)
+
+These feed the library site's sidebar and related panel; they come from free APIs, never from Firecrawl.
+
+- **categories**: the arXiv categories, primary first:
+  `curl -s "https://export.arxiv.org/api/query?id_list=<id>"`, then take `arxiv:primary_category term="…"` followed by each `category term="…"`, without duplicates.
+- **suggestions**: up to 5 related papers the user hasn't sketched:
+  `curl -s "https://api.semanticscholar.org/recommendations/v1/papers/forpaper/arXiv:<id>?fields=title,url,year,externalIds&limit=8&from=all-cs"`
+  (drop `&from=all-cs` for non-CS fields). Link `https://arxiv.org/abs/<ArXiv id>` when `externalIds.ArXiv` exists, else the Semantic Scholar `url`. Skip entries whose title is not a real paper title (sentence fragments scraped from PDFs) and papers already in `paper-sketches/`. If the API returns nothing or errors, leave `suggestions` out.
+- **tags**: only if the user names their own labels for this paper.
+
+For a PDF that is not on arXiv, leave all three out; the library lists it under "Uncategorised".
+
 ## 4. Check before building
 
 For each panel and the results table, re-open the pages its `ref` points to and confirm every note and number matches. Fix anything that doesn't.
@@ -102,4 +118,15 @@ Publish `paper-sketches/<name>.html` with the Artifact tool: `icon: "diagram"`, 
 
 The build checks the JSON against the rules above (types, required `ref`s, 3–6 stages, 8 panels at most, http(s) url) and refuses to write the page if any fail, listing each problem. Fix the JSON and build again; never publish a page whose build failed.
 
-Reply with the link, the local path, and the tldr. Mention anything you could not read (scanned pages, missing figures).
+## 6. Add it to the library site
+
+The library (GitHub Pages) is built by CI from `paper-sketches/*.json`; built HTML is never committed. When working in the paper-visualizer repo, check the whole library still builds, then offer to commit and push the JSON only:
+
+```bash
+node paper-sketch/build-site.mjs paper-sketches site   # local check; site/ is git-ignored
+git add paper-sketches/<name>.json && git commit -m "Add sketch: <title>" && git push
+```
+
+Commit and push only when the user says so. After the push, the site redeploys in about a minute at `#<name>`.
+
+Reply with the artifact link, the local path, the tldr, and (after a push) the library link. Mention anything you could not read (scanned pages, missing figures).

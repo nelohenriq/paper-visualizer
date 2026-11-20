@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paper Sketches</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap">
+<style>
+/* Layout: library shell. Sidebar of papers by category | the selected sketch in an iframe | related papers.
+   Same whiteboard language as the sketches: Kalam, dot grid, hand-drawn borders, one highlighter. */
+:root {
+  --canvas: #ffffff; --panel: #fbfbfc; --ink: #1e1e1e; --muted: #5c5f66; --line: #1e1e1e;
+  --mark: #ffec99; --blue: #1971c2; --green: #2f9e44; --dot: #d9dde3;
+  --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive;
+  --wobble: 255px 12px 225px 12px / 12px 225px 12px 255px; /* hand-drawn box corners */
+}
+@media (prefers-color-scheme: dark) {
+  :root { --canvas: #121212; --panel: #18191b; --ink: #e3e3e8; --muted: #a2a6b0; --line: #c9cbd1; --mark: #5c4a00;
+    --blue: #74c0fc; --green: #69db7c; --dot: #2a2c31; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background-color: var(--canvas); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px); background-size: 26px 26px;
+  color: var(--ink); font: 16px/1.4 var(--hand); }
+.shell { height: 100vh; height: 100dvh; display: grid; grid-template-columns: 290px minmax(0, 1fr) 310px; }
+aside { overflow-y: auto; padding: 22px 18px 40px; display: grid; gap: 18px; align-content: start; }
+#nav { background: var(--panel); border-right: 2px solid var(--line); }
+#rel { border-left: 2px dashed var(--line); }
+main { min-width: 0; display: grid; }
+iframe { width: 100%; height: 100%; border: 0; background: var(--canvas); }
+h1 { margin: 0; font-size: 1.9rem; line-height: 1.05; }
+h1 span { background: linear-gradient(transparent 60%, var(--mark) 60%, var(--mark) 92%, transparent 92%); }
+.count { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
+h2 { margin: 0; font-size: 1.3rem; }
+details { display: grid; gap: 6px; }
+summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; list-style-position: outside; padding: 2px 0; }
+summary .n { color: var(--muted); font-weight: 400; }
+ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+a { color: inherit; }
+.paper { display: block; text-decoration: none; padding: 6px 10px; border: 2px solid transparent; border-radius: var(--wobble); line-height: 1.25; }
+.paper:hover { border-color: var(--line); }
+.paper[aria-current="page"] { background: var(--mark); border-color: var(--line); font-weight: 700; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.card { border: 2px solid var(--line); border-radius: var(--wobble); padding: 10px 12px 12px; display: grid; gap: 4px; background: var(--canvas); }
+.card a.t { font-weight: 700; text-decoration: none; line-height: 1.25; }
+.card a.t:hover { text-decoration: underline; }
+.card p { margin: 0; font-size: 14.5px; color: var(--muted); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 14.5px; }
+button { font: inherit; font-size: 14.5px; color: var(--ink); background: var(--canvas); border: 2px solid var(--line); border-radius: var(--wobble); padding: 2px 12px; cursor: pointer; }
+button:hover { background: var(--mark); }
+.empty { color: var(--muted); font-size: 15px; margin: 0; }
+.prompt { font-size: 13.5px; color: var(--muted); word-break: break-all; }
+#menu { display: none; }
+.err { margin: 40px; font-size: 1.2rem; }
+@media (max-width: 1280px) {
+  .shell { grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  main { grid-row: 1; grid-column: 2; }
+  #nav { grid-row: 1 / span 2; }
+  #rel { grid-column: 2; border-left: 0; border-top: 2px dashed var(--line); max-height: 38vh; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+}
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  #menu { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 2px solid var(--line); background: var(--panel); }
+  #menu b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  main { grid-row: 2; grid-column: 1; }
+  #rel { grid-row: 3; grid-column: 1; }
+  #nav { position: fixed; inset: 0 auto 0 0; width: min(86vw, 330px); z-index: 10; transform: translateX(-105%); transition: transform .2s; grid-row: auto; }
+  #nav.open { transform: none; box-shadow: 0 0 0 100vmax #0006; }
+}
+@media (prefers-reduced-motion: reduce) { #nav { transition: none; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div id="menu"><button type="button" id="open" aria-controls="nav" aria-expanded="false">Papers</button><b id="cur"></b></div>
+  <aside id="nav" aria-label="Papers by category">
+    <div><h1><span>Paper Sketches</span></h1><p class="count" id="count"></p></div>
+    <nav id="cats"></nav>
+  </aside>
+  <main><iframe id="view" title="Paper sketch"></iframe></main>
+  <aside id="rel" aria-label="Related papers"></aside>
+</div>
+<script>
+(async function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const h = (tag, attrs, ...kids) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    for (const c of kids.flat()) if (c != null) el.append(c);
+    return el;
+  };
+
+  let lib;
+  try { lib = await (await fetch("library.json", { cache: "no-cache" })).json(); }
+  catch (e) { document.body.replaceChildren(h("p", { class: "err" }, "The library index (library.json) could not be loaded. Rebuild the site with build-site.mjs.")); return; }
+  const papers = lib.papers, byId = Object.fromEntries(papers.map(p => [p.id, p]));
+  $("count").textContent = papers.length === 1 ? "1 paper" : `${papers.length} papers`;
+
+  // groups: each category (named), then each tag, then papers with neither
+  const groups = new Map();
+  const add = (key, name, p) => { if (!groups.has(key)) groups.set(key, { name, list: [] }); groups.get(key).list.push(p); };
+  papers.forEach(p => {
+    p.categories.forEach(c => add("c:" + c, lib.categories[c] || c, p));
+    p.tags.forEach(t => add("t:" + t, "Tag: " + t, p));
+    if (!p.categories.length && !p.tags.length) add("z", "Uncategorised", p);
+  });
+  const sorted = [...groups.entries()].sort(([a, ga], [b, gb]) => (a[0] === b[0] ? ga.name.localeCompare(gb.name) : a.localeCompare(b)));
+  $("cats").append(...sorted.map(([, g]) => h("details", { open: "" },
+    h("summary", {}, g.name, " ", h("span", { class: "n" }, `(${g.list.length})`)),
+    h("ul", {}, g.list.map(p => h("li", {}, h("a", { class: "paper", href: "#" + encodeURIComponent(p.id), "data-id": p.id }, p.title)))))));
+
+  function copyPrompt(btn, text) {
+    const done = () => { btn.textContent = "Copied"; setTimeout(() => (btn.textContent = "Copy prompt"), 1600); };
+    navigator.clipboard?.writeText(text).then(done, () => { const r = document.createRange(); r.selectNodeContents(btn.nextElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); });
+  }
+
+  function related(p) {
+    const lib1 = p.related.map(id => byId[id]).filter(Boolean);
+    $("rel").replaceChildren(
+      h("section", { style: "display:grid;gap:10px" }, h("h2", {}, "In your library"),
+        lib1.length ? lib1.map(r => h("div", { class: "card" }, h("a", { class: "t", href: "#" + encodeURIComponent(r.id) }, r.title), h("p", {}, r.tldr)))
+          : h("p", { class: "empty" }, papers.length === 1 ? "This is your only paper so far. Sketch more and related ones will show up here."
+            : "Nothing in your library shares a topic with this paper yet.")),
+      h("section", { style: "display:grid;gap:10px" }, h("h2", {}, "Worth sketching next"),
+        p.suggestions.length ? p.suggestions.map(s => {
+          const prompt = "sketch this paper " + s.url, btn = h("button", { type: "button" }, "Copy prompt");
+          btn.addEventListener("click", () => copyPrompt(btn, prompt));
+          return h("div", { class: "card" }, h("a", { class: "t", href: s.url, target: "_blank", rel: "noopener" }, s.title),
+            h("div", { class: "row" }, s.year ? h("span", {}, String(s.year)) : null, btn, h("span", { class: "prompt" }, prompt)));
+        }) : h("p", { class: "empty" }, "No suggestions were saved for this paper.")));
+  }
+
+  function show() {
+    const want = decodeURIComponent(location.hash.slice(1)), p = byId[want] || papers[0];
+    if (!p) { $("view").replaceWith(h("p", { class: "err" }, "No papers yet. Sketch one, commit its JSON and push.")); return; }
+    if ($("view").dataset.id !== p.id) { $("view").src = "papers/" + encodeURIComponent(p.id) + ".html"; $("view").dataset.id = p.id; }
+    document.querySelectorAll(".paper").forEach(a => a.dataset.id === p.id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    document.title = p.title + " · Paper Sketches";
+    $("cur").textContent = p.title;
+    related(p);
+    $("nav").classList.remove("open"); $("open").setAttribute("aria-expanded", "false");
+  }
+  $("open").addEventListener("click", () => { const o = $("nav").classList.toggle("open"); $("open").setAttribute("aria-expanded", String(o)); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") $("nav").classList.remove("open"); });
+  addEventListener("hashchange", show);
+  show();
+})();
+</script>
+</body>
+</html>

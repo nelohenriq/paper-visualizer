@@ -150,6 +150,11 @@ dd { margin: 2px 0 0; font-size: 16px; }
       "magnifier", "bulb", "database", "cycle", "eye", "document", "sigma", "integral", "theta"];
     opt("motifs", v => Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(m => MOTIFS.includes(m)),
       "motifs must be 1–6 names from: " + MOTIFS.join(", "));
+    // library fields (used by build-site.mjs, not drawn on the paper page)
+    opt("categories", v => Array.isArray(v) && v.every(str), "categories must be a list of arXiv category codes");
+    opt("tags", v => Array.isArray(v) && v.every(str), "tags must be a list of non-empty strings");
+    opt("suggestions", v => Array.isArray(v) && v.length <= 5 && v.every(x => x && str(x.title) && typeof x.url === "string" && /^https?:\/\//.test(x.url)
+      && (x.year === undefined || typeof x.year === "number" || str(x.year))), "suggestions must be up to 5 {title, url (http/https), year?}");
     const steps = (v, where) => Array.isArray(v) && v.every((s, i) => s && str(s.label) || (e.push(`${where}[${i}].label must be a non-empty string`), true));
     if (!Array.isArray(d.bigPicture) || d.bigPicture.length < 3 || d.bigPicture.length > 6) e.push("bigPicture must have 3–6 stages");
     else steps(d.bigPicture, "bigPicture");
