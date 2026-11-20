@@ -1,0 +1,159 @@
+{
+  "title": "ChronoDossier: Long-Form Personas as Temporal Memory Representations",
+  "authors": ["Noah Sturgill", "Jinho D. Choi"],
+  "venue": "arXiv 2611.25407 · ICLR 2027 (under review)",
+  "url": "https://arxiv.org/abs/2611.25407",
+  "tldr": "ChronoDossier benchmarks whether long-horizon agents can recover a known person state as facts change across life phases, using 311 synthetic persona dossiers and five readers answering from full dossiers or retrieved passages.",
+  "categories": ["cs.CL"],
+  "suggestions": [
+    { "title": "Ground Truth First: A Longitudinal Evaluation Instrument for Agent Memory, and the Tenure Crossover in Memory-Architecture Rankings", "url": "https://arxiv.org/abs/2607.21962", "year": 2026 },
+    { "title": "Less Context, More Accuracy: A Bi-Temporal Memory Engine for LLM Agents Where a Lean Retrieved Context Beats the Full History", "url": "https://arxiv.org/abs/2606.09900", "year": 2026 },
+    { "title": "Drawing on Memory: Dual-Trace Encoding Improves Cross-Session Recall in LLM Agents", "url": "https://arxiv.org/abs/2604.12948", "year": 2026 },
+    { "title": "FinPerMA: A Theory-Informed, Event-Grounded Personalized-Memory Benchmark for LLM Agents", "url": "https://arxiv.org/abs/2608.04095", "year": 2026 },
+    { "title": "PersonaTree: Structured Lifecycle Memory for Person Understanding in LLM Agents", "url": "https://arxiv.org/abs/2606.04780", "year": 2026 }
+  ],
+  "motifs": ["document", "database", "cycle", "magnifier", "chart"],
+  "scoreboard": [
+    { "value": "311", "label": "synthetic persona dossiers, 1k–10k words", "note": "seven generators built them from dated timelines (Abstract)" },
+    { "value": "520", "label": "rated replay turns per condition", "note": "32 held-out personas across four length buckets (§4.2)" },
+    { "value": "0.745 / 0.705", "label": "Retrieve accuracy as a share of Full at 10k words (GPT-5.1 / Sonnet 4.6)", "note": "length retention, Appendix Table 19" },
+    { "value": "29 / 30", "label": "packaging failures repaired by whole sections (GPT-5.1 / Sonnet 4.6)", "note": "matched evidence control, versus 2 / 8 answer-formation failures (§5.2)" },
+    { "value": "12", "label": "Qwen3 32B dossier pairs above the 0.8 collapse alert", "note": "most concentrated generator, Table 2" }
+  ],
+  "bigPicture": [
+    { "label": "Build the record", "text": "A temporal seed becomes a dated dossier — invariant identity plus a timeline of facts, routines, and decision rules — exported in five linked views (dossier, card, section records, phase capsules, repair logs) (§3.1, Figure 1)." },
+    { "label": "Measure the record", "text": "Judges score each dossier on quality, collapse, scope leakage, and coverage with an eight-criterion document rubric (§4.1, Table 1)." },
+    { "label": "Replay the state", "text": "Five readers answer 520 rated turns from the full dossier or from three retrieved section passages (§4.2, Table 3)." },
+    { "label": "Diagnose failures", "text": "Misses are assigned to retrieval, evidence packaging, or answer formation, and whole sections are tested as a repair (§5.2, §6)." },
+    { "label": "Intervene", "text": "Tag-scoped writer inputs stop out-of-scope copying, staged questions transfer better than one-pass records, and QLoRA adaptation on Gemma trades inference accuracy (§5.1–5.4)." }
+  ],
+  "panels": [
+    {
+      "title": "Latent state and five views",
+      "ref": "§3.1, Figure 1",
+      "flow": [
+        { "label": "Temporal seed", "text": "11 audited axes (age, gender, ethnicity, region, urban form, climate, education, wealth, job, specialization, work schedule) define a dated timeline of facts, routines, and decision rules." },
+        { "label": "Five linked views", "text": "long dossier, compact card, section records with tags and time scope, phase capsules, and repair logs — every passage keeps persona, section, and phase IDs." },
+        { "label": "Re-encodings", "text": "versioned state records (current and superseded values per key) and resolved-state packets (the value holding at the queried year)." }
+      ],
+      "notes": [
+        "311 synthetic dossiers of 1k–10k words from seven generators (Abstract, §3.2)",
+        "Seeds vary along 11 axes; regions are setting descriptors, not a defined country set (§3.1)",
+        "No graph representation is learned — “graph” means the joinable provenance structure (§3.1)",
+        "All records are synthetic; humans define axes, rubrics, and protocol only (§3.2)"
+      ]
+    },
+    {
+      "title": "Construction gates and controls",
+      "ref": "§3.2",
+      "flow": [
+        { "label": "Outline planner", "text": "assigns sections to phase IDs, year bounds, and required topic tags before prose is written." },
+        { "label": "Section writer", "text": "receives invariant identity plus only that section's tag-scoped fields and a compact continuity state from accepted sections." },
+        { "label": "Gates", "text": "structural, temporal, and novelty checks; failed sections are repaired or regenerated." },
+        { "label": "Controls", "text": "payload control (full seed vs tag-scoped fields) and flat control (staged vs one-pass generation)." }
+      ],
+      "notes": [
+        "Tag-scoped fields cut out-of-scope anchor copying from 29 of 100 sections to 0 of 100 (§5.1)",
+        "Frozen items pass on 95.5% of staged-dossier turns vs 84.2% of one-pass dossiers of the same states (§5.1)",
+        "Novelty gates compare each draft with accepted text (§3.2)"
+      ]
+    },
+    {
+      "title": "The benchmark",
+      "ref": "§4, Appendix D",
+      "notes": [
+        "311 accepted dossiers (94 from GPT-5.1); 32 held-out replay personas, 8 per 1k/2.5k/5k/10k bucket",
+        "Generators: GPT-5.1, GPT-5 mini, Sonnet 4.6, Haiku 4.5, Gemma 4 26B-A4B, Llama 3.1 70B, Qwen3 32B (Table 12)",
+        "431 frozen item definitions become 208 rated items and 520 rated turns per condition, across 96 episodes",
+        "Items are surface-faithful, inferred-faithful, or not-in-persona (§4.2)",
+        "No real-person profiles; replay dossiers and items written by GPT-5.1 (§4.2, §7)"
+      ]
+    },
+    {
+      "title": "Intrinsic metrics",
+      "ref": "§4.1, Table 2",
+      "notes": [
+        "Quality: consensus score on an eight-criterion document rubric (GPT-5.1 and Sonnet 4.6 judges; Gemini 3 Pro Preview as third judge on disagreement)",
+        "Collapse: nearest-neighbor dossier-embedding cosine, Top1 mean and p95 tail, plus alerts above 0.8",
+        "Scope leakage: sections copying exact multiword seed values outside their topic tags",
+        "Coverage: share of permitted in-scope seed anchors realized in a section",
+        "Sonnet scores highest quality (88.06); Qwen is most collapsed (Top1 0.777, 12 alerts) (Table 2)"
+      ]
+    },
+    {
+      "title": "Readers and replay",
+      "ref": "§4.2, Table 3",
+      "notes": [
+        "Frontier: GPT-5.1 and Sonnet 4.6; open-source: Qwen3 32B, Llama 3.1 70B, Gemma 4 26B-A4B",
+        "Retrieve supplies the top three section passages, each capped at 550 characters, from hybrid MiniLM and lexical retrieval",
+        "Full supplies the entire dossier; item, reader, scoring rule, and history stay fixed across access modes",
+        "Qwen exposes an eligible answer on only about half of turns; nonanswers count as failures (§5.2)"
+      ]
+    },
+    {
+      "title": "Replay results",
+      "ref": "§5.2, Table 3, Table 19",
+      "notes": [
+        "Full accuracy: GPT 92.12, Sonnet 88.65, Gemma 87.50, Llama 75.38, Qwen 37.50 (Table 3)",
+        "At 10k words, Retrieve keeps 0.745 (GPT) and 0.705 (Sonnet) of Full accuracy (Table 19)",
+        "Artifacts-and-workflows questions are the hardest SF type for every reader (§5.3)",
+        "Compound questions lose most under retrieval; re-asked facts drive most of the frontier SF loss (§5.3)",
+        "Whole sections repair 29 of 32 GPT-5.1 and 25 of 30 Sonnet 4.6 packaging failures (matched control, §5.2)"
+      ]
+    },
+    {
+      "title": "What resists recovery",
+      "ref": "§5.3, Table 4",
+      "notes": [
+        "Artifacts and workflows: 58.8% under Retrieve for GPT — the only SF type below 90% under Full for frontier readers",
+        "Compound questions lose 8.0–12.8 points under retrieval vs 3.6–7.3 for atomic questions",
+        "Retention episodes hold 47 of GPT's 55 SF turns that pass only under Full (§5.3)",
+        "Sonnet passes 58.8% of false timeline or role claims even under Full (Table 4)"
+      ]
+    },
+    {
+      "title": "Failure attribution",
+      "ref": "§6, Appendix F, Table 22",
+      "notes": [
+        "Of 128 frontier SF failures: 19 retrieval, 47 packaging, 39 answer formation, 23 labeled sources without key support",
+        "With packet key support, passes are 98.2% (GPT), 98.2% (Sonnet), 94.9% (Gemma) vs 71–72% without it (k=3)",
+        "The two judges agree on most support labels and disagree on 8–9 cases; disagreements are retained (Table 24)"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "Recoverability (% pass) over 32 held-out personas, 520 rated turns per row, by score family; nonanswers count as failures. SF scored with the answer key alone (SF_key).",
+    "ref": "Table 3",
+    "columns": ["Access", "Target", "Overall", "SF", "IF", "NIP", "SF_key"],
+    "rows": [
+      ["Full", "GPT", "92.12", "94.17", "87.13", "88.14", "92.50"],
+      ["Full", "Sonnet", "88.65", "91.94", "89.11", "67.80", "90.00"],
+      ["Retrieve", "GPT", "83.46", "80.83", "91.09", "86.44", "83.89"],
+      ["Retrieve", "Sonnet", "84.04", "83.61", "89.11", "77.97", "84.44"],
+      ["Full", "Qwen", "37.50", "45.56", "18.81", "20.34", "43.06"],
+      ["Retrieve", "Qwen", "35.38", "40.00", "30.69", "15.25", "38.06"],
+      ["Full", "Llama", "75.38", "92.78", "40.59", "28.81", "88.89"],
+      ["Retrieve", "Llama", "73.08", "87.78", "34.65", "49.15", "73.33"],
+      ["Full", "Gemma", "87.50", "87.50", "82.18", "96.61", "86.11"],
+      ["Retrieve", "Gemma", "80.96", "80.56", "73.27", "96.61", "74.72"]
+    ],
+    "highlight": 0
+  },
+  "limitations": [
+    "Length stays confounded with persona and question composition; the between-bucket widening depends on excerpt construction, and an independent length effect remains unresolved (§7, §8).",
+    "Main replay uses one source generator, one retriever family, and one decoding setting per target (§7).",
+    "Memory acquisition from real interactions, human realism, and validation against real users remain outside the study (§7).",
+    "Frontier readers ran without extended reasoning; each reader row is a pipeline condition tied to its source records, not a generator ranking (§7).",
+    "Construction cost and runtime are not stated (not stated in the paper)."
+  ],
+  "glossary": [
+    { "term": "Persona dossier", "def": "Long-form record of one person: invariant identity plus a dated timeline of facts, routines, and decision rules tied to life phases (§3.1)." },
+    { "term": "Latent state", "def": "The structured identity and timeline a dossier is generated from; it is known because the dossier is built from it (§3.1)." },
+    { "term": "Phase capsule", "def": "A phase-local slice of a dossier used by temporal audits; one capsule per life phase (§3.1, Appendix B)." },
+    { "term": "Versioned state record", "def": "Lists each changing fact's current and superseded values under one key (§3.1)." },
+    { "term": "Surface-faithful (SF) item", "def": "A question explicitly supported by stored evidence, scored with an answer key (§4.2)." },
+    { "term": "Inferred-faithful (IF) item", "def": "Requires inference from stored values, heuristics, or patterns (§4.2)." },
+    { "term": "Not-in-persona (NIP) item", "def": "An unsupported, fabricated, or privacy-invasive premise requiring a refusal (§4.2)." },
+    { "term": "Collapse", "def": "Distinct latent states producing similar representations, measured by nearest-neighbor embedding cosine (§4.1)." }
+  ]
+}

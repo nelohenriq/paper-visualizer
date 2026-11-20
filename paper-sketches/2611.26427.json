@@ -1,0 +1,186 @@
+{
+  "title": "MemFolder: Structure-Guided Memory Folding for Efficient Agent Memory Management",
+  "authors": ["Xuyang Liu", "Chenwen Lu", "Junxi Wang", "Siyu Ren", "Xinying Lin", "Siteng Huang", "Hongli Sun", "Linfeng Zhang", "Honggang Chen"],
+  "venue": "arXiv 2611.26427",
+  "url": "https://arxiv.org/abs/2611.26427",
+  "tldr": "MemFolder shrinks a long-term agent's memory store along two axes, first merging related records into fewer retrieval units (RecordFolder) and then rewriting each unit into compact, fact-checked text (ContextFolder), while keeping nearly all question-answering accuracy.",
+  "categories": ["cs.CL", "cs.CV"],
+  "suggestions": [
+    { "title": "RippleMem: From Isolated Retrieval to Associative Recollection for Long-Term Agent Memory", "url": "https://arxiv.org/abs/2608.13334", "year": 2026 },
+    { "title": "Memory is Reconstructed, Not Retrieved: Graph Memory for LLM Agents", "url": "https://arxiv.org/abs/2606.06036", "year": 2026 },
+    { "title": "MEME: Multi-entity & Evolving Memory Evaluation", "url": "https://arxiv.org/abs/2605.12477", "year": 2026 },
+    { "title": "Diagnosing Retrieval vs. Utilization Bottlenecks in LLM Agent Memory", "url": "https://arxiv.org/abs/2603.02473", "year": 2026 },
+    { "title": "SF-AMS: Strategic Forgetting for Structured Memory in LLM Agent", "url": "https://arxiv.org/abs/2607.22562", "year": 2026 }
+  ],
+  "motifs": ["database", "graph", "tokens", "magnifier", "cycle", "chart"],
+  "scoreboard": [
+    { "value": "99.0%", "label": "of Mem0 accuracy kept with 50% fewer records", "note": "average over LoCoMo, LongMemEval, PersonaMem; MemForest keeps 97.1% (Table 1)" },
+    { "value": "96.6%", "label": "of Mem0 accuracy kept with 70% fewer records", "note": "vs 93.3% for MemForest (Table 1)" },
+    { "value": "102.6%", "label": "of M3-Agent accuracy at 70% fewer records", "note": "mean 40.1 vs 39.1 uncompressed, robot + web (Table 3)" },
+    { "value": "40.3%", "label": "fewer tokens per record from ContextFolder", "note": "on LoCoMo after RecordFolder halves the records; 37.9% on LongMemEval (§4.2)" },
+    { "value": "1.88-5.34×", "label": "mean retrieval speedup at 30% of records kept", "note": "across five settings; 5.34× on LongMemEval (Fig. 4)" }
+  ],
+  "bigPicture": [
+    { "label": "Problem", "text": "Agent memory stores grow: more records slow retrieval, longer retrieved text costs prefill and decoding." },
+    { "label": "Gap", "text": "Pruning loses evidence; merging gives fewer but longer units (2.12-2.48× longer at 50% kept)." },
+    { "label": "Fold records", "text": "RecordFolder groups N records around K anchors using entities, embeddings and time, then merges each group." },
+    { "label": "Fold context", "text": "ContextFolder rewrites each group into a compact grammar, checked by a blind reader for lost facts." },
+    { "label": "Result", "text": "Half the records with 99.0% of Mem0 accuracy, and about 40% fewer tokens per record on top." }
+  ],
+  "panels": [
+    {
+      "title": "Two costs: record count and context length",
+      "ref": "§1, §3.1, Fig. 1",
+      "notes": [
+        "Record count N drives storage, index size and retrieval search space",
+        "Tokens per unit ℓ drive how much text the agent reads per query (prefill + decoding)",
+        "Prompt compressors (LLMLingua, BabelTele) shorten text but leave N unchanged",
+        "MemForest / ToMe units at 50% kept are 2.12× / 2.48× the original length; 3.01× / 3.87× at 30%",
+        "With fixed top-k retrieval, fewer but longer units can still mean a longer context",
+        "Uncompressed stores: LoCoMo 6,817 records / 61,273 tokens; LongMemEval 310,120 records / 3.7M tokens"
+      ],
+      "equations": [
+        "K=\\max\\{1,\\operatorname{round}(\\kappa N)\\}",
+        "L(\\mathcal{M})=\\sum_{m\\in\\mathcal{M}}\\ell(m)"
+      ]
+    },
+    {
+      "title": "RecordFolder: from N records to K units",
+      "ref": "§3.3, Fig. 2(a)",
+      "flow": [
+        { "label": "Ground entities", "text": "LLM gives canonical labels, carried across sessions" },
+        { "label": "Pick anchors", "text": "DPC first anchor, then novelty vs chosen anchors" },
+        { "label": "Affinity", "text": "mix entity overlap and cosine similarity" },
+        { "label": "Temporal chains", "text": "Hungarian matching links predecessors to successors" },
+        { "label": "Consolidate", "text": "one LLM call per multi-record group" }
+      ],
+      "notes": [
+        "Plug-and-play: runs after the store is built, before retrieval",
+        "The K anchors define the K groups; nearest-anchor assignment gives the initial partition",
+        "Each record gets at most one incoming and one outgoing link, so chains never branch",
+        "Anchor-free chains move together to the anchor they match best",
+        "Singleton records are kept unchanged; the merge prompt resolves relative dates from timestamps"
+      ]
+    },
+    {
+      "title": "Anchors, affinity and gain",
+      "ref": "§3.3, Eq. 1, App. A.1",
+      "notes": [
+        "First anchor: maximize density × separation (density-peak clustering)",
+        "Later anchors: density replaced by novelty, i.e. distance to already chosen anchors → complementary coverage",
+        "Entity weight w(e) = log(N/df(e)) downweights common entities",
+        "Mixing weight α grows with shared entity mass; affinity equals cosine when no entity is shared",
+        "A link is kept only if its gain is positive: affinity beats similarity to the record's own anchor",
+        "Settings: θ_ent = 0.85, k_nn = 5, window W = 50, at most d = 8 links per record"
+      ],
+      "equations": [
+        "\\rho_{i}^{(r)}=1-\\exp\\Bigl(-\\frac{1}{k^{\\prime}}\\sum_{a\\in\\operatorname{kNN}_{A_{r}}(i)}D_{ia}\\Bigr)",
+        "\\operatorname{affinity}(i,j)=\\alpha_{ij}e_{ij}+(1-\\alpha_{ij})c_{ij}",
+        "g(p,s)=\\operatorname{affinity}(p,s)-\\cos(x_{s},x_{a_{0}(s)})"
+      ]
+    },
+    {
+      "title": "ContextFolder: verified compact encoding",
+      "ref": "§3.4, Fig. 2(b)",
+      "flow": [
+        { "label": "Planner", "text": "atomic facts + QA check, importance and inferability" },
+        { "label": "Compressor", "text": "grammar encoding under a ratio budget" },
+        { "label": "Blind reader", "text": "answers questions from the encoding only" },
+        { "label": "Judge", "text": "compares answers with expected facts → revise" }
+      ],
+      "notes": [
+        "Same groups as RecordFolder; group membership never changes",
+        "Grammar: @YYYY-MM-DD dates, A -> B state changes, E: x attributes, ~ negation, ? uncertainty",
+        "Up to R_max = 3 rounds; stop when required facts pass and length ≤ (1+ε_B)·B_G, ε_B = 0.15",
+        "Keep the shortest candidate passing all required checks; else best weighted recovery",
+        "Fact weights 3 / 2 / 1 (high / med / low), halved if inferable; medium facts required when τ ≥ 0.65",
+        "If no candidate is shorter than the source, the source texts are kept as one unit"
+      ],
+      "equations": [
+        "B_{G}=\\max\\{3,\\operatorname{round}(\\tau S_{G})\\}"
+      ]
+    },
+    {
+      "title": "Setup",
+      "ref": "§4.1, App. A",
+      "notes": [
+        "Frameworks: Mem0 (main), MemOS, and multimodal M3-Agent",
+        "Benchmarks: LoCoMo, LongMemEval, PersonaMem (32K), M3-Bench-robot, M3-Bench-web",
+        "Baselines: Random Pruning, KMeans, DART, StreamMeCo (pruning); Random Merging, ToMe, MemForest (merging)",
+        "Context baselines: LLMLingua-2 and BabelTele",
+        "gpt-4o-mini for merging and grounding; gpt-4o and text-embedding-3-large for M3-Agent",
+        "All methods share the same store; results averaged over three runs on two A100 80GB"
+      ]
+    },
+    {
+      "title": "Results across frameworks",
+      "ref": "§4.2, Tables 1-3, Fig. 3",
+      "notes": [
+        "Mem0: best average at 30%, 50% and 70% reduction (100.7%, 99.0%, 96.6% kept)",
+        "LongMemEval at 50%: 55.0 vs 51.8 MemForest, a 3.2-point lead (0.9 on LoCoMo)",
+        "MemOS: 91.0% and 84.8% kept at 50% and 70% reduction",
+        "BabelTele raises LoCoMo tokens per record after RecordFolder (20.6 → 27.3) and drops accuracy to 49.3%",
+        "LongMemEval: ContextFolder 51.8% at 13.4 tokens/record vs BabelTele 45.8% at 17.2",
+        "M3-Bench-robot: ContextFolder matches LLMLingua-2 (29.47%) with 20.9 vs 31.7 tokens; BabelTele is more accurate (32.13%) at 30.2 tokens"
+      ]
+    },
+    {
+      "title": "Ablations and speed",
+      "ref": "§4.3, Tables 4-7, Fig. 4, App. A.2",
+      "notes": [
+        "Anchor choice: DPC 57.2 average vs MinMax 56.8, KMeans 55.4, Random 54.8",
+        "Removing cosine costs 3.4 points; gain gate 1.9, entity affinity 1.1, chaining 0.6",
+        "Merging beats pruning by 6.1 points with the same DPC anchors (57.2 vs 51.1)",
+        "No verifier: fewer tokens but −1.9 / −1.4 accuracy; no planner: −0.7 / −0.8 and more tokens",
+        "Three verification rounds beat one: 56.56% vs 54.42% on LoCoMo",
+        "At 30% kept, PersonaMem mean latency falls from 1,900 to 538 ms; LongMemEval tail from 97.5 to 15.5 ms"
+      ]
+    },
+    {
+      "title": "Compression traces",
+      "ref": "App. B",
+      "notes": [
+        "Case A: 4 near-identical records, 48 tokens → 21 after three rounds (0.44 kept)",
+        "Case B: 6 redundant records, 62 tokens → 17 in one round (0.27 kept)",
+        "Case C: the reader answered with a different stored fact; the judge caught the substitution",
+        "The reader can also miss facts that are present, causing extra revisions (B.4)"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "Record compression on Mem0, 50% fewer records: accuracy per benchmark, average, and % of uncompressed average kept",
+    "ref": "Table 1",
+    "columns": ["Method", "LoCoMo", "LongMemEval", "PersonaMem", "Avg.", "%"],
+    "rows": [
+      ["Mem0 (uncompressed)", "60.2", "55.2", "67.9", "61.1", "100.0"],
+      ["+ Random Pruning", "43.1", "43.6", "64.3", "50.3", "82.3"],
+      ["+ KMeans", "46.8", "47.0", "65.2", "53.0", "86.7"],
+      ["+ DART", "51.9", "41.4", "64.3", "52.5", "85.9"],
+      ["+ Random Merging", "51.4", "48.6", "64.5", "54.8", "89.7"],
+      ["+ ToMe", "54.7", "50.8", "65.9", "57.1", "93.5"],
+      ["+ MemForest", "58.4", "51.8", "67.7", "59.3", "97.1"],
+      ["+ RecordFolder (Ours)", "59.3", "55.0", "67.2", "60.5", "99.0"]
+    ],
+    "highlight": 7
+  },
+  "limitations": [
+    "ContextFolder still costs some accuracy: on LoCoMo after RecordFolder it reaches 56.6 vs 59.3 before context compression (Table 7, Table 1)",
+    "On M3-Bench-robot BabelTele is more accurate than ContextFolder (32.13% vs 29.47%), though with more tokens",
+    "The blind check is a heuristic: the reader can miss facts that are present, and a wrongly passed omission would go undetected (App. B.4)",
+    "Multimodal settings gain less in tail latency, since retrieval is only part of their latency",
+    "RecordFolder is not best on every column, e.g. PersonaMem at 50% (67.2 vs 67.7 for MemForest)",
+    "The LLM cost and time of the compression step itself are not reported (not stated in the paper)",
+    "All LLM steps use OpenAI gpt-4o-mini / gpt-4o; other models are not tested (not stated in the paper)"
+  ],
+  "glossary": [
+    { "term": "Record", "def": "One natural-language memory entry stored by an agent memory system such as Mem0." },
+    { "term": "Retrieval unit", "def": "What retrieval returns: an original record or a merged group of records." },
+    { "term": "Record keep ratio κ", "def": "Fraction of records kept as units; K = round(κN). A 50% reduction means κ = 0.5." },
+    { "term": "Anchor", "def": "A record chosen to define one of the K groups; other records join their nearest anchor." },
+    { "term": "Density-peak clustering (DPC)", "def": "Picks points that are in a dense region and far from any denser point." },
+    { "term": "Hungarian matching", "def": "Optimal one-to-one assignment; here it pairs predecessors with successors to maximize total gain." },
+    { "term": "Blind verifier", "def": "An LLM that sees only the compact encoding and questions, not the source, and must recover the facts." },
+    { "term": "Weighted recovery", "def": "Share of total fact weight that the judge marks as recoverable from an encoding." },
+    { "term": "Prefill", "def": "The LLM pass that reads the whole prompt before generating; its cost grows with context length." }
+  ]
+}
