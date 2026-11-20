@@ -163,6 +163,10 @@ kbd { font: inherit; font-size: 13px; border: 1.5px solid var(--muted); border-r
 .termdetail h4 { margin: 0; font-size: 1.15rem; } .termdetail p { margin: 0; }
 .termdetail small { display: block; color: var(--muted); font-size: 13.5px; } .termdetail .uses { color: var(--muted); font-size: 14.5px; }
 dt.hl { background: var(--mark); display: inline-block; padding: 0 6px; }
+.hist { overflow-x: auto; }
+.hist table { border-collapse: collapse; font-size: 15px; min-width: 640px; }
+.hist th, .hist td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1.5px dashed var(--dot); vertical-align: top; }
+.hist th { border-bottom: 2px solid var(--line); } .hist td:not(:nth-child(2)) { white-space: nowrap; } /* only the title wraps */
 @media (max-width: 1100px) { .mapgrid.open { grid-template-columns: minmax(0, 1fr); } .termpanel { position: static; } }
 @media (prefers-reduced-motion: reduce) { .mapwrap svg > * { transition: none; } }
 .legend { display: flex; gap: 8px 20px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 14.5px; color: var(--muted); }
@@ -201,6 +205,7 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
       <a class="paper" href="#study" data-id="study">Study cards<span id="due"></span></a>
       <a class="paper" href="#map" data-id="map">Map of your library</a>
       <a class="paper" href="#terms" data-id="terms">All terms, A to Z</a>
+      <a class="paper" href="#history" data-id="history" id="history-link" hidden>Sketch history</a>
     </nav>
     <p class="count" id="hits" hidden></p>
     <nav id="cats"></nav>
@@ -392,6 +397,7 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
   }
   let pinged = null; // the page title from before the ping
   const lastStatus = new Map(); // job key → status at the previous poll; nothing pings on the first poll after a reload
+  const watched = new Set(); // job keys seen in progress on this page
   function ping(j, ok) {
     const name = j.title || j.id;
     pinged ??= document.title; document.title = (ok ? "✓ Sketched: " : "✗ Sketch failed: ") + name;
@@ -408,13 +414,17 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     if (!models.length || models.some(m => m.ok === null)) models = await (await fetch("api/models", { cache: "no-store" })).json().catch(() => []);
     for (const j of jobs) {
       const prev = lastStatus.get(j.key); lastStatus.set(j.key, j.status);
+      if (ACTIVE.includes(j.status)) watched.add(j.key);
       if (["starting", "writing"].includes(prev) && ["done", "failed"].includes(j.status)) ping(j, j.status === "done");
     }
+    // the queue is for what's in progress: a finished sketch stays only if you watched it finish here (Sketch history keeps the rest)
+    const shown = jobs.filter(j => ACTIVE.includes(j.status) || j.status === "failed" || (j.status === "done" && watched.has(j.key)));
     document.querySelectorAll(".queue").forEach(box => { // on Discover and on the map
-      if (!jobs.length) return box.replaceChildren();
+      if (!shown.length) return box.replaceChildren();
       if (!box.querySelector("ul")) box.replaceChildren(h("h3", {}, "Sketch queue"), h("ul", { class: "jobs" }));
       const ul = box.querySelector("ul");
-      jobs.slice().reverse().forEach(j => {
+      ul.querySelectorAll("li[data-key]").forEach(li => { if (!shown.some(j => j.key === li.dataset.key)) li.remove(); });
+      shown.slice().reverse().forEach(j => {
         const key = j.key, sig = j.status === "ready" ? "ready:" + models.filter(m => m.ok).length : "";
         let li = ul.querySelector(`li[data-key="${CSS.escape(key)}"]`);
         if (!li) { li = h("li", { "data-key": key }, h("b", {}, ""), " ", h("span", { class: "line" }), h("div", { class: "wait" })); ul.prepend(li); }
@@ -783,7 +793,32 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     }
   }
 
-  const VIEWS = { study, map, terms }, NAMES = { study: "Study cards", map: "Map of your library", terms: "All terms" };
+  // ---- sketch history: every finished run from the local server's usage log ----
+  async function history() {
+    const rows = local ? await fetch("api/history", { cache: "no-store" }).then(r => r.json()).catch(() => null) : null;
+    if (local && !models.length) models = await fetch("api/models", { cache: "no-store" }).then(r => r.json()).catch(() => []); // for model names
+    const head = h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "Sketch history")));
+    if (!rows) return $("pane").replaceChildren(head, h("p", { class: "empty" }, "The history comes from the local server (serve.mjs), which isn't answering."));
+    if (!rows.length) return $("pane").replaceChildren(head, h("p", { class: "empty" }, "No sketches made from this page yet. Sketch a paper from Discover and it shows up here."));
+    const label = id => models.find(m => m.id === id)?.label || id.replace(/^claude-/, "");
+    const when = iso => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const off = r => r.estimated ? Math.round(100 * (r.totalTokens - r.estimated) / r.estimated) : null;
+    const total = rows.reduce((a, r) => a + r.totalTokens, 0), slim = rows.filter(r => r.overhead);
+    const timed = rows.filter(r => r.estimated);
+    head.append(h("p", {}, `${rows.length} sketch${rows.length > 1 ? "es" : ""}, ${kTok(total)} tokens in all.`
+      + (slim.length ? ` Since the lighter setup: ${kTok(slim.reduce((a, r) => a + r.totalTokens, 0) / slim.length)} per sketch on average.` : "")
+      + (timed.length ? ` Estimates were off by ${Math.round(timed.reduce((a, r) => a + Math.abs(off(r)), 0) / timed.length)}% on average.` : "")));
+    const paperLink = r => { const p = byId[libId(r.id)]; return p ? h("a", { href: "#" + encodeURIComponent(p.id) }, p.title) : r.id; };
+    $("pane").replaceChildren(head, h("div", { class: "hist" }, h("table", {},
+      h("thead", {}, h("tr", {}, ["When", "Paper", "Model", "Time", "Turns", "Tokens used", "Estimate"].map(t => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, when(r.date)), h("td", {}, paperLink(r)), h("td", {}, label(r.model)),
+        h("td", {}, r.seconds ? mins(new Date(0).toISOString(), new Date(r.seconds * 1000).toISOString()) : "–"), h("td", {}, String(r.turns || "–")),
+        h("td", {}, kTok(r.totalTokens) + (r.overhead ? "" : " (old setup)")),
+        h("td", {}, r.estimated ? `${kTok(r.estimated)} (${off(r) > 0 ? "+" : ""}${off(r)}%)` : "–")))))));
+  }
+  if (local) $("history-link").hidden = false;
+
+  const VIEWS = { study, map, terms, history }, NAMES = { study: "Study cards", map: "Map of your library", terms: "All terms", history: "Sketch history" };
   function show() {
     pinged = null; // a new view sets its own title
     const want = decodeURIComponent(location.hash.slice(1)), p = byId[want], [view, arg] = want.split("/");

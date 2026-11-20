@@ -175,7 +175,8 @@ async function write(job) {
     : `Claude stopped with an error: ${String(res.result || "").slice(0, 300) || "see log"}`);
   if (!existsSync(fileFor(job.id))) throw new Error("Claude finished without writing the sketch file: " + String(res.result || "").slice(0, 300));
   await appendFile(usageLog, JSON.stringify({ id: job.id, model: job.model, paperTokens: job.paperTokens, totalTokens: job.usage.total,
-    ...job.usage, seconds: job.seconds, overhead: MODELS.find(m => m.id === job.model)?.overhead, date: new Date().toISOString() }) + "\n");
+    ...job.usage, seconds: job.seconds, overhead: MODELS.find(m => m.id === job.model)?.overhead,
+    estimated: job.estimates?.find(e => e.model === job.model)?.tokens, date: new Date().toISOString() }) + "\n");
   step("Adding it to your library");
   rebuild();
 }
@@ -213,6 +214,11 @@ createServer(async (req, res) => {
     if (!job) return send(res, 404, { error: "No parsed paper for that id." });
     try { return send(res, 200, paperPreview(await readFile(join(workDir, name(job.id), "paper.md"), "utf8"))); }
     catch { return send(res, 404, { error: "The parsed paper is gone." }); }
+  }
+  if (url.pathname === "/api/history") { // every finished sketch run, newest first
+    let rows = [];
+    try { rows = (await readFile(usageLog, "utf8")).split("\n").filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }); } catch {}
+    return send(res, 200, rows.reverse());
   }
   if (url.pathname === "/api/jobs") return send(res, 200, jobs.map(({ log, ...j }) => ({ ...j, tail: j.status === "failed" ? log.slice(-600) : "" })));
   if (url.pathname.startsWith("/api/") && req.method === "POST") {

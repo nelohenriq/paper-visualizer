@@ -1,0 +1,187 @@
+{
+  "title": "AllocFlow: End-to-End Portfolio Trading Action Generation from Raw Market Data",
+  "authors": ["Annan Wang", "Yuchen Xie", "Yu Cen", "Leon Liangyu Chen", "Qianyu Julie Zhu", "Xin Li", "Tianyi Wei", "Weisi Lin"],
+  "venue": "arXiv 2611.19937",
+  "url": "https://arxiv.org/abs/2611.19937",
+  "tldr": "A flow-matching model that writes a whole long/short portfolio in one go from raw hourly crypto prices, first copying a rule-based strategy and then improving itself with group-relative RL, ends up beating that strategy on every metric.",
+  "categories": ["cs.LG", "q-fin.TR"],
+  "suggestions": [
+    { "title": "GIFT: LLM-Guided State-Reward Interface for Financial Reinforcement Learning", "url": "https://arxiv.org/abs/2606.08450", "year": 2026 },
+    { "title": "A Three-Phase Foundation Model for Tax-Aware Personalized Portfolio Management", "url": "https://arxiv.org/abs/2606.30997", "year": 2026 },
+    { "title": "AlphaGAT: A Two-Stage Learning Approach for Adaptive Portfolio Selection", "url": "https://www.semanticscholar.org/paper/463641ce9d623dad9dcd4a1c8fac43397d11a4bb", "year": 2025 },
+    { "title": "Model-based Deep Reinforcement Learning for Dynamic Portfolio Optimization", "url": "https://arxiv.org/abs/1901.08740", "year": 2019 }
+  ],
+  "motifs": ["chart", "network", "wave", "layers", "cycle", "bars"],
+  "scoreboard": [
+    { "value": "27.79% → 51.38%", "label": "Annualized net return, imitation → after RL", "note": "after 5 bps fees, Nov 2024–Dec 2025 test (Table 1)" },
+    { "value": "0.955 → 4.043", "label": "Calmar ratio, imitation → after RL", "note": "more than twice the teacher's 1.733 (Table 9)" },
+    { "value": "4.90", "label": "Calmar on 6 unseen months of 2026", "note": "same policy, no retraining; Sharpe 2.06 (Table 12)" },
+    { "value": "≤ 1.92", "label": "Best Calmar of a parameter-matched Gaussian policy", "note": "same RL objective, versus 4.043 for the flow head (Table 2b)" },
+    { "value": "−75% / year", "label": "RL from a randomly initialized head", "note": "imitation is necessary (§5.2)" }
+  ],
+  "bigPicture": [
+    { "label": "Problem", "text": "Forecasts and alphas are trained apart from how positions are sized and combined across assets." },
+    { "label": "Key idea", "text": "Generate the whole signed portfolio at once with a flow model, straight from market histories." },
+    { "label": "Stage 1", "text": "Imitate a rule-based alpha strategy so the head proposes sensible complete books." },
+    { "label": "Stage 2", "text": "Refine with Flow-GRPO: compare 8 candidate books on the same future, anchored to the frozen imitation policy." },
+    { "label": "Result", "text": "Calmar rises from 0.955 to 4.043 and beats the teacher on every metric." }
+  ],
+  "panels": [
+    {
+      "title": "Market context from a frozen encoder",
+      "ref": "§3.1, Fig. 2a, App. B.1",
+      "flow": [
+        { "label": "Hourly bars", "text": "OHLCV history per asset, top 20 by volume" },
+        { "label": "Frozen Kronos", "text": "coarse and fine hidden states" },
+        { "label": "Pool", "text": "mean of last 8 steps per stream" },
+        { "label": "Tokens", "text": "2N+1 tokens incl. a shared market token" }
+      ],
+      "notes": [
+        "Kronos is pretrained to predict the next bar; only its hidden states are used, not its forecast",
+        "Kronos pretraining ends June 2024, before the test period starts",
+        "Kronos' own forecasts lose money after fees, zero-shot and with LoRA (Table 3)",
+        "Universe: 20 assets with highest 60-day volume, recomputed weekly",
+        "Asset-ID mapping lets membership, size and order change without fixed output slots"
+      ]
+    },
+    {
+      "title": "Cross-asset flow head generates the book",
+      "ref": "§3.1, Fig. 2a, Eq. 1, Table 11",
+      "flow": [
+        { "label": "Noise", "text": "z₀ ~ N(0, I), one entry per asset" },
+        { "label": "DiT-style head", "text": "velocity field conditioned on market tokens" },
+        { "label": "4 Euler steps", "text": "whole vector updated each step" },
+        { "label": "Project", "text": "remove the mean, divide by c = 10" }
+      ],
+      "notes": [
+        "Output is signed weights: positive = long, negative = short, relative to fixed notional",
+        "Projection makes weights sum to zero (dollar neutral); gross exposure is free, with no hard cap",
+        "Dollar neutrality does not imply beta neutrality or bounded risk (App. A.2)",
+        "Main head: 32 layers, about 1.03B parameters",
+        "Current holdings are not an input; the ledger charges fees on target changes"
+      ],
+      "equations": ["w_{t}=\\frac{1}{c}P_{t}z_{1},\\quad P_{t}=I-\\frac{\\mathbf{1}\\mathbf{1}^{\\top}}{N_{t}},\\quad c=10"]
+    },
+    {
+      "title": "Stage 1: imitation of a teacher strategy",
+      "ref": "§3.2, Eqs. 2–3, App. B.1–B.2",
+      "flow": [
+        { "label": "Teacher", "text": "causal AgenticAlpha books w*" },
+        { "label": "Flow matching", "text": "noise moved toward each demonstrated book" },
+        { "label": "Aux losses", "text": "score, weight, rank, gross" }
+      ],
+      "notes": [
+        "AgenticAlpha: AlphaGen and AlphaSAGE alphas, each managing half of the capital",
+        "Teacher pipeline: 24-bar smoothing, volatility target 0.05, per-name clip ±2, gross cap 10 units",
+        "Historical strategy actions, not hindsight-optimal portfolios",
+        "Only the action head is trained; it starts random",
+        "Imitation alone stays below the teacher (Calmar 0.955 vs 1.733)"
+      ],
+      "equations": [
+        "\\mathcal{L}_{\\mathrm{FM}}=\\mathbb{E}\\!\\left[\\frac{1}{N_{t}}\\left\\|v_{\\theta}(z_{\\tau},\\tau;X_{t})-(a_{t}-\\epsilon)\\right\\|_{2}^{2}\\right]",
+        "\\mathcal{L}_{\\mathrm{IL}}=\\mathcal{L}_{\\mathrm{FM}}+\\mathcal{L}_{\\mathrm{score}}+0.5\\mathcal{L}_{\\mathrm{weight}}+0.05\\mathcal{L}_{\\mathrm{rank}}+0.1\\mathcal{L}_{\\mathrm{gross}}"
+      ]
+    },
+    {
+      "title": "Stage 2: Flow-GRPO with a frozen reference",
+      "ref": "§3.3, Fig. 2c, Eqs. 4–5, App. B.3",
+      "flow": [
+        { "label": "Sample", "text": "G = 8 candidate books, 10 stochastic steps" },
+        { "label": "Normalize", "text": "scale each to gross 0.85" },
+        { "label": "Score", "text": "Sharpe over the next 24 hourly bars" },
+        { "label": "Update", "text": "group-relative advantage, clipped" }
+      ],
+      "notes": [
+        "All candidates of a state face the same future path, so the comparison is about book composition",
+        "Treated as a contextual bandit over books: no long path-dependent rollouts",
+        "A frozen copy of the imitation policy is a soft reference: λ = 0.1 distillation term, β = 0.004 divergence penalty",
+        "Ratio clip 10⁻³, advantage clipped to ±5; only the action head is updated",
+        "Why flow: it samples coherent complete books, a diagonal Gaussian perturbs one coordinate at a time, and the stochastic sampler gives closed-form likelihoods"
+      ],
+      "equations": [
+        "R_{i}=\\sqrt{8760}\\,\\frac{\\operatorname{mean}_{h=1}^{H}p_{i,h}}{\\operatorname{std}_{h=1}^{H}p_{i,h}+\\varepsilon},\\quad p_{i,h}=\\widetilde{w}_{i}^{\\top}r_{t,h}",
+        "\\mathcal{L}_{\\mathrm{RL}}=\\mathbb{E}\\left[\\mathcal{C}(q_{i,k},A_{i})+\\lambda\\mathcal{C}(q_{i,k},B_{i,k})+\\beta\\mathcal{K}_{i,k}\\right]"
+      ]
+    },
+    {
+      "title": "Evaluation setup",
+      "ref": "§4.2, App. C.1, C.3",
+      "notes": [
+        "Hourly crypto perpetual futures (Binance USD-M); test Nov 2, 2024 – Dec 31, 2025, about 423–425 days",
+        "Targets take effect after one bar; 5 bps fee per unit of traded weight, the highest base fee among venues surveyed",
+        "Median half-spread is 0.24 bps, so the fee dominates trading cost",
+        "Metrics: arithmetic annualized net return, additive MDD, daily Sharpe, Calmar, daily turnover",
+        "AllocFlow (RL) numbers are means ± std over 5 seeds",
+        "Alpha-mining baselines use a signal-to-allocation pipeline, AllocFlow emits weights directly"
+      ]
+    },
+    {
+      "title": "What the flow head adds (action head and teachers)",
+      "ref": "§5.1–5.2, Tables 2–4",
+      "notes": [
+        "After IL, flow, MLP and one-pass Transformer heads have similar Calmar (0.955, 0.912, 0.878); after RL they are 4.043, 1.307 and 0.960 (Table 2a)",
+        "Autoregressive categorical head: IL loses money (Return −35.51%), RL continuation produces no trades",
+        "Gaussian one-pass Transformer: Calmar at most 1.92 across σ sweep; stays below 1 in four of five settings",
+        "RL improves Calmar for all four teachers, even MACD (12h, 26h) whose IL policy has Calmar −0.559 (Table 4)",
+        "Kronos forecasts deployed directly (long-only top-K) lose money: Calmar −0.438 zero-shot, −0.312 LoRA (Table 3)"
+      ]
+    },
+    {
+      "title": "Encoder, size, reward and RL choices",
+      "ref": "§5.3–5.5, Tables 5–7, App. B.4, C.5",
+      "notes": [
+        "Swapping Kronos for iTransformer loses heavily: Calmar −0.850 after IL, −0.846 after RL (Table 5)",
+        "12-layer head: Calmar 3.728 after RL vs 4.043 for 32 layers; 12L is slightly better after IL (Table 6)",
+        "Rewards: Sharpe gives best Calmar (4.043) and lowest MDD; cumulative return gives highest return (60.62%); risk-adjusted return loses money (Table 7)",
+        "Back-propagating the reward through the ODE (DRaFT) reaches Calmar at most 1.74, mostly by raising turnover (Table 15)",
+        "Adding holdings as input: Calmar 4.59, turnover 1.38; a no-trade band at execution gives Sharpe 2.46, Calmar 5.75 (§5.5)"
+      ]
+    },
+    {
+      "title": "Local decision traces",
+      "ref": "§5.2, Fig. 3",
+      "notes": [
+        "AUCTION: RL turns short about 11 hours before the peak; asset falls 22.1% over 24h; RL PnL +0.76% vs −1.78% for IL",
+        "1000PEPE: RL covers its short and turns long about 11 hours before the bottom; asset rises 30.0%; RL +1.29% vs −0.07% for IL",
+        "Teacher and IL stay on the old side in both cases",
+        "Shows RL can change the sign and timing of positions; the paper says this explains a mechanism, not its frequency"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "Main results on the 14-month out-of-sample test, after 5 bps fees. Return and MDD in %; TO = average daily turnover.",
+    "ref": "Table 1",
+    "columns": ["Policy", "Return", "MDD", "Sharpe", "Calmar", "TO"],
+    "rows": [
+      ["AlphaGen", "35.42", "20.60", "1.242", "1.720", "0.248"],
+      ["AlphaSAGE", "31.30", "23.36", "1.396", "1.340", "1.255"],
+      ["R&D-Agent-Quant", "20.69", "18.53", "0.967", "1.117", "0.397"],
+      ["AlphaAgent", "29.12", "26.93", "1.048", "1.081", "0.651"],
+      ["AllocFlow (IL)", "27.79", "29.10", "0.954", "0.955", "1.143"],
+      ["AllocFlow (RL)", "51.38 ± 2.04", "12.81 ± 1.51", "2.192 ± 0.086", "4.043 ± 0.379", "1.976 ± 0.047"]
+    ],
+    "highlight": 5
+  },
+  "limitations": [
+    "Only one asset class (hourly crypto perpetual futures) and one test period plus six extra months of 2026 (Table 12)",
+    "Execution is a fixed-notional ledger with a 5 bps fee and no price impact; the paper calls the policy a price taker",
+    "Dollar neutrality does not guarantee beta neutrality or bounded drawdown, and no hard gross cap is applied (App. A.2)",
+    "The RL reward scores fixed books over 24 bars, not the full path with rebalancing costs; deployment-aligned rewards did worse (§5.5)",
+    "The paper notes that alpha-mining baselines use a different signal-to-allocation pipeline, so the comparison is between complete pipelines, not heads",
+    "Some metrics are not comparable across methods: additive drawdown can exceed 100% for losing baselines (App. C.1)",
+    "Table cross-references in the text are shifted in places: the Kronos-direct results are cited as Table 4 but appear as Table 3, and the encoder comparison is cited as Table 6 but appears as Table 5 (not stated in the paper)",
+    "Large head (about 1.03B parameters) and a single frozen encoder (Kronos-base); no study of other markets or encoders beyond iTransformer (not stated in the paper)"
+  ],
+  "glossary": [
+    { "term": "Target book", "def": "The vector of signed position weights across all assets that the policy outputs each hour; positive is long, negative is short." },
+    { "term": "Flow matching", "def": "A generative model that learns a velocity field moving random noise to samples; here the samples are whole portfolios." },
+    { "term": "Flow-GRPO", "def": "Group-relative policy optimization for flow models: sample a group of outputs, score them, and push toward those above the group average." },
+    { "term": "Kronos", "def": "A financial foundation model pretrained to predict the next price bar from tokenized OHLCV data; kept frozen and used as encoder." },
+    { "term": "Perpetual future", "def": "A futures contract with no expiry that can be held long or short, with periodic funding payments." },
+    { "term": "Calmar ratio", "def": "Annualized net return divided by maximum drawdown." },
+    { "term": "Maximum drawdown (MDD)", "def": "The largest peak-to-trough loss of cumulative net return." },
+    { "term": "Gross exposure", "def": "The sum of absolute position weights, ‖w‖₁." },
+    { "term": "Turnover (TO)", "def": "Average daily sum of absolute weight changes." },
+    { "term": "Basis point (bps)", "def": "0.01%; a 5 bps fee costs 0.05% of the traded value." }
+  ]
+}

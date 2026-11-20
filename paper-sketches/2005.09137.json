@@ -1,0 +1,150 @@
+{
+  "title": "Weak-Attention Suppression For Transformer Based Speech Recognition",
+  "authors": ["Yangyang Shi", "Yongqiang Wang", "Chunyang Wu", "Christian Fuegen", "Frank Zhang", "Duc Le", "Ching-Feng Yeh", "Michael L. Seltzer"],
+  "venue": "arXiv 2005.09137 · Facebook AI",
+  "url": "https://arxiv.org/abs/2005.09137",
+  "tldr": "Zeroing out the weakest attention weights in a speech transformer, using a threshold set per frame from the mean and spread of its attention, lowers word error rate, most of all for streaming models.",
+  "categories": ["eess.AS", "cs.CL"],
+  "suggestions": [
+    { "title": "Conv-Transformer Transducer: Low Latency, Low Frame Rate, Streamable End-to-End Speech Recognition", "url": "https://arxiv.org/abs/2008.05750", "year": 2020 },
+    { "title": "Relaxed Attention: A Simple Method to Boost Performance of End-to-End Automatic Speech Recognition", "url": "https://arxiv.org/abs/2107.01275", "year": 2021 },
+    { "title": "Adaptive Sparse and Monotonic Attention for Transformer-based Automatic Speech Recognition", "url": "https://arxiv.org/abs/2209.15176", "year": 2022 }
+  ],
+  "motifs": ["wave", "matrix", "layers", "network", "sigma"],
+  "scoreboard": [
+    { "value": "10.0%", "label": "relative WER cut on test-clean, streaming model", "note": "AmTrf-24: 3.09 → 2.78 (Table 1)" },
+    { "value": "5.2%", "label": "relative WER cut on test-other, streaming model", "note": "AmTrf-24: 7.08 → 6.71 (Table 1)" },
+    { "value": "2.50", "label": "test-clean WER of vggTrf-24-WAS", "note": "baseline vggTrf-24 is 2.66 (Table 1)" },
+    { "value": "γ = 0.5", "label": "best threshold setting", "note": "best test-other WER, 6.73, on the 12-layer model (Table 2)" },
+    { "value": "36%", "label": "attention suppressed in layer 1 at γ = 0.5", "note": "stated in §4.3" },
+    { "value": "≈10×", "label": "more attention suppressed in layer 1 than in layer 12", "note": "§4.4, Fig. 2" }
+  ],
+  "bigPicture": [
+    { "label": "Problem", "text": "Speech frames are highly correlated and far-apart frames depend weakly on each other, yet softmax attention is always dense." },
+    { "label": "Key idea", "text": "Attention to speech should be sparse and local, so drop the weak attention weights." },
+    { "label": "Method", "text": "Per query, set a threshold from the mean and standard deviation of its attention, zero everything below it, and re-normalise." },
+    { "label": "Analysis", "text": "WAS suppresses silence and redundant frames, mostly in lower layers, and more past frames than future ones." },
+    { "label": "Result", "text": "WER falls on LibriSpeech at every size tested, up to 10% relative for the streaming transformer." }
+  ],
+  "panels": [
+    {
+      "title": "Self-attention recap",
+      "ref": "§3.1, Eq. 1–4",
+      "flow": [
+        { "label": "Project", "text": "X becomes Q, K, V" },
+        { "label": "Softmax", "text": "L×L attention matrix A" },
+        { "label": "Mix", "text": "Z = Dropout(A) V" },
+        { "label": "Concat heads", "text": "h heads joined, projected by W_o" }
+      ],
+      "notes": [
+        "α_{i,j}: how much query position i attends to key position j",
+        "softmax gives every α_{i,j} > 0, so attention is always dense",
+        "h parallel heads, each with its own projections"
+      ],
+      "equations": ["\\bm{A}={\\rm softmax}(\\frac{\\bm{K}\\bm{Q}^{T}}{\\sqrt{d_{i}}})", "\\bm{Z}=\\mathrm{Dropout}(\\bm{A})\\bm{V}"]
+    },
+    {
+      "title": "Weak-Attention Suppression",
+      "ref": "§3.2, Eq. 5–6",
+      "flow": [
+        { "label": "Softmax", "text": "get attention probabilities" },
+        { "label": "Threshold", "text": "θ_i = mean − γ · std, per query i" },
+        { "label": "Suppress", "text": "set weights below θ_i to −∞" },
+        { "label": "Softmax again", "text": "re-normalise the survivors" }
+      ],
+      "notes": [
+        "Why: silence and similar neighbouring frames are not critical for long-range dependencies; speech has far more frames than text has tokens",
+        "The threshold is dynamic: it changes for every query position",
+        "Keeps softmax, unlike sparsemax / α-entmax approaches (§2)",
+        "Sparsity is induced in both training and inference, aiming at accuracy, not speed (§2)",
+        "γ is constrained to 0–1; for near-normal attention this suppresses roughly 16% to 50%"
+      ],
+      "equations": ["\\theta_{i}=m_{i}-\\gamma\\delta_{i}", "\\theta_{i}=\\frac{1}{L}-\\gamma\\sqrt{\\frac{\\sum_{j=1}^{L}(\\alpha_{i,j}-\\frac{1}{L})^{2}}{L-1}}"]
+    },
+    {
+      "title": "Acoustic model",
+      "ref": "§2, §4.2",
+      "flow": [
+        { "label": "Features", "text": "80-dim logMel, 10 ms frames" },
+        { "label": "2 VGG blocks", "text": "32 then 64 channels, 3×3 convs, 20 ms output" },
+        { "label": "Transformers", "text": "12 or 24 layers, 8 heads" },
+        { "label": "Output", "text": "chenones, hybrid HMM system" }
+      ],
+      "notes": [
+        "Layer width 512, FFN inner width 2048",
+        "VGG output is a 2560-dim vector per 20 ms frame",
+        "Streaming variant AmTrf: chunked attention with an augmented memory bank and 320 ms lookahead",
+        "24-layer model uses auxiliary losses at layers 6/12/18, weight 0.3, to avoid divergence"
+      ]
+    },
+    {
+      "title": "Data and training",
+      "ref": "§4.1, §4.2",
+      "notes": [
+        "LibriSpeech: 1000 hours of audiobook speech; official 4-gram LM for decoding",
+        "Speed perturbation and SpecAugment without time warping",
+        "Adam, tri-stage learning rate: 8K warm-up to 1e-3 (3e-4 for streaming), 100K hold, exponential decay to 1e-5",
+        "Batches of about 10,000–20,000 frames on 32 V100 GPUs",
+        "Utterances cut to under 10 s with forced alignment from a BLSTM model",
+        "Best model picked on dev WER"
+      ]
+    },
+    {
+      "title": "Results and the choice of γ",
+      "ref": "§4.3, Table 1, Table 2",
+      "notes": [
+        "vggTrf-12: 5.8% relative cut on test-clean, 5.7% on test-other",
+        "vggTrf-24: 6.0% on test-clean (2.66 → 2.50)",
+        "Streaming AmTrf-24: 10.0% on test-clean, 5.2% on test-other; claimed best among streaming models on LibriSpeech",
+        "γ = 0 helps test-clean but not test-other (7.13 vs 7.14); γ = 0.5 is best; γ = 1.0 is worse than 0.5",
+        "Table 1 results are without NNLM rescoring"
+      ]
+    },
+    {
+      "title": "What WAS suppresses",
+      "ref": "§4.4, Fig. 1, Fig. 2, Eq. 9–10",
+      "notes": [
+        "Layer 1, one utterance (Fig. 1b): suppression peaks line up with long silences in the waveform; small peaks with short silences",
+        "Ups and downs among neighbouring non-silent frames suggest redundant similar frames get suppressed",
+        "Higher layers fluctuate less: lower layers see small frame differences, higher layers more invariant features",
+        "Whole dev-clean (Fig. 2): more suppression at larger distance; a dip within ±5 frames (100 ms)",
+        "Layer 12: more suppression of left (past) context than right (future), so lookahead matters"
+      ],
+      "equations": ["f(j)=\\frac{\\sum_{i=1}^{i=L}\\sum_{k=1}^{k=H}s_{i,j}^{k}}{LH}"]
+    }
+  ],
+  "results": {
+    "caption": "WER (%) on LibriSpeech, no NNLM rescoring; WAS with γ = 0.5",
+    "ref": "Table 1",
+    "columns": ["Model", "Params (M)", "test-clean", "test-other"],
+    "rows": [
+      ["vggBLSTM", "95", "2.99", "6.95"],
+      ["vggTrf-12", "40", "3.11", "7.14"],
+      ["vggTrf-12-WAS", "40", "2.93", "6.73"],
+      ["vggTrf-24", "81", "2.66", "5.64"],
+      ["vggTrf-24-WAS", "81", "2.50", "5.55"],
+      ["AmTrf-24 (streaming)", "81", "3.09", "7.08"],
+      ["AmTrf-24-WAS (streaming)", "81", "2.78", "6.71"]
+    ],
+    "highlight": 6
+  },
+  "limitations": [
+    "Only LibriSpeech is tested, with hybrid acoustic models; seq2seq, transducer and CTC systems are not tried (not stated in the paper)",
+    "Only one γ sweep, on the small 12-layer model (Table 2)",
+    "Comparison with sparsemax / α-entmax is left to future work (§2)",
+    "The text says the 24-layer model gains 5.7% on test-other, but Table 1 gives 5.64 → 5.55, about 1.6%; the intro's 2% lower bound fits the table (not stated in the paper)",
+    "No speed or compute gain is reported; the aim is accuracy (not stated in the paper)",
+    "The analysis covers only vggTrf-12-WAS, and the paper does not show that the suppression patterns cause the WER gains (not stated in the paper)"
+  ],
+  "glossary": [
+    { "term": "WER", "def": "Word error rate: share of words the recogniser gets wrong; lower is better." },
+    { "term": "Acoustic frame", "def": "One short slice of audio (here 10 ms); several frames are needed to convey one text unit." },
+    { "term": "Attention probability", "def": "Softmax weight saying how much one position attends to another; each row sums to one." },
+    { "term": "Sparse attention", "def": "Attention where many weights are exactly zero instead of tiny but positive." },
+    { "term": "Streaming model", "def": "Model that must output text while audio is still arriving, so it sees limited future context." },
+    { "term": "Lookahead", "def": "Future frames a streaming model may see; here 320 ms for AmTrf." },
+    { "term": "Hybrid ASR", "def": "Neural acoustic model combined with an HMM and a language model for decoding." },
+    { "term": "Chenone", "def": "Context- and position-dependent grapheme used as the model's output unit." },
+    { "term": "SpecAugment", "def": "Data augmentation that masks parts of the spectrogram during training." }
+  ]
+}
