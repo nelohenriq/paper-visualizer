@@ -5,37 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Paper Sketches</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap">
+<script>
+  // Theme: Chalk (dark) by default, Paper (light) on request. Stored under ps-theme so each sketch's frame paints the same theme.
+  (function () { let t = null; try { t = localStorage.getItem("ps-theme"); if (t !== "chalk" && t !== "paper") localStorage.setItem("ps-theme", t = "chalk"); } catch (e) {}
+    document.documentElement.dataset.theme = t === "paper" ? "light" : "dark"; })();
+</script>
 <style>
-/* Layout: library shell. Sidebar of papers by category | the selected sketch in an iframe | related papers.
-   Same whiteboard language as the sketches: Kalam, dot grid, hand-drawn borders, one highlighter. */
+/* Layout: library shell. Sidebar of papers by category | top bar + the selected sketch (full height) with related reads under it.
+   Same chalkboard language as the sketches (Stitch design): dot grid, hatched cards, Kalam headings, Inter text, mono metadata. */
 :root {
-  --canvas: #ffffff; --panel: #fbfbfc; --ink: #1e1e1e; --muted: #5c5f66; --line: #1e1e1e;
-  --mark: #ffec99; --blue: #1971c2; --green: #2f9e44; --dot: #d9dde3;
-  --h1: #1971c23a; --h2: #6741d93a; --h3: #2f9e443a; --h4: #f08c003a; /* hatching on trending tiles */
-  --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive;
-  --wobble: 255px 12px 225px 12px / 12px 225px 12px 255px; /* hand-drawn box corners */
+  --canvas: #fdfdfb; --panel: #f6f6f3; --ink: #1e1e1e; --muted: #5c5f66; --faint: #868991; --line: rgba(0, 0, 0, .3);
+  --stroke-soft: rgba(0, 0, 0, .18); --well: #f3f3ef; --chip: #ffffff; --chip-line: #c9cbd1;
+  --mark: #ffe066; --amber: #f08c00; --amber-ink: #8a5a00; --amber-soft: #fff3bf; --amber-line: #e0a800;
+  --blue: #1971c2; --green: #2f9e44; --cyan: #1098ad; --violet: #7048e8; --red: #e03131; --dot: #d9dde3;
+  --hatch: 22%; --tint: 6%;
+  --h1: #1971c23a; --h2: #6741d93a; --h3: #2f9e443a; --h4: #f08c003a; /* map colours */
+  --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive; --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --wobble: 7px 4px 8px 5px; /* slightly uneven corners */
+  --card: #fffef9; --rule: #74c0fc55; --margin: #ff8787; /* study index cards */
 }
 @media (prefers-color-scheme: dark) {
-  :root { --canvas: #121212; --panel: #18191b; --ink: #e3e3e8; --muted: #a2a6b0; --line: #c9cbd1; --mark: #5c4a00;
-    --blue: #74c0fc; --green: #69db7c; --dot: #2a2c31; --h1: #74c0fc33; --h2: #b197fc33; --h3: #69db7c33; --h4: #ffd43b33; color-scheme: dark; }
+  :root:not([data-theme="light"]) {
+    --canvas: #121212; --panel: #141416; --ink: #e3e3e8; --muted: #9b9fa8; --faint: #6e727b; --line: rgba(255, 255, 255, .3);
+    --stroke-soft: rgba(255, 255, 255, .16); --well: #1a1b1e; --chip: #1b1c20; --chip-line: #3a3c44;
+    --mark: #614605; --amber: #ffd43b; --amber-ink: #ffd43b; --amber-soft: #2a220f; --amber-line: #b89438;
+    --blue: #74c0fc; --green: #69db7c; --cyan: #66d9e8; --violet: #b197fc; --red: #ff8787; --dot: #2a2c31;
+    --hatch: 9%; --tint: 5%; --h1: #74c0fc33; --h2: #b197fc33; --h3: #69db7c33; --h4: #ffd43b33;
+    --card: #1d1e21; --rule: #74c0fc3a; --margin: #ff878799; color-scheme: dark;
+  }
 }
-:root { --card: #fffef9; --rule: #74c0fc55; --margin: #ff8787; } /* study index cards */
-@media (prefers-color-scheme: dark) { :root { --card: #1d1e21; --rule: #74c0fc3a; --margin: #ff878799; } }
+:root[data-theme="dark"] {
+  --canvas: #121212; --panel: #141416; --ink: #e3e3e8; --muted: #9b9fa8; --faint: #6e727b; --line: rgba(255, 255, 255, .3);
+  --stroke-soft: rgba(255, 255, 255, .16); --well: #1a1b1e; --chip: #1b1c20; --chip-line: #3a3c44;
+  --mark: #614605; --amber: #ffd43b; --amber-ink: #ffd43b; --amber-soft: #2a220f; --amber-line: #b89438;
+  --blue: #74c0fc; --green: #69db7c; --cyan: #66d9e8; --violet: #b197fc; --red: #ff8787; --dot: #2a2c31;
+  --hatch: 9%; --tint: 5%; --h1: #74c0fc33; --h2: #b197fc33; --h3: #69db7c33; --h4: #ffd43b33;
+  --card: #1d1e21; --rule: #74c0fc3a; --margin: #ff878799; color-scheme: dark;
+}
 @media (prefers-reduced-motion: reduce) { .flash.turn { animation: none; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* panels set display:grid, which would otherwise override hidden */
 html, body { height: 100%; margin: 0; }
 body { background-color: var(--canvas); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px); background-size: 26px 26px;
-  color: var(--ink); font: 16px/1.4 var(--hand); }
-.shell { height: 100vh; height: 100dvh; display: grid; grid-template-columns: 290px minmax(0, 1fr) 310px; }
+  color: var(--ink); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+.shell { height: 100vh; height: 100dvh; display: grid; grid-template-columns: 290px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 aside { overflow-y: auto; padding: 22px 18px 40px; display: grid; gap: 18px; align-content: start; }
-#nav { background: var(--panel); border-right: 2px solid var(--line); }
-#rel { border-left: 2px dashed var(--line); }
-#rel > a { align-self: start; }
-main { min-width: 0; display: grid; }
-iframe { width: 100%; height: 100%; border: 0; background: var(--canvas); }
-h1 { margin: 0; font-size: 1.9rem; line-height: 1.05; }
+#nav { grid-row: 1 / span 2; background: var(--panel); border-right: 1.5px solid var(--stroke-soft); }
+main { min-width: 0; min-height: 0; display: grid; grid-row: 2; grid-column: 2; }
+/* paper mode: the sketch frame grows to its content and the whole column scrolls, so related reads sit under it */
+#read { overflow-y: auto; min-height: 0; }
+iframe { display: block; width: 100%; height: 100%; min-height: 70vh; border: 0; background: var(--canvas); }
+h1, h2, h3, .flash { font-family: var(--hand); }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.05; }
 h1 span { background: linear-gradient(transparent 60%, var(--mark) 60%, var(--mark) 92%, transparent 92%); }
 .count { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
 h2 { margin: 0; font-size: 1.3rem; }
@@ -57,10 +80,16 @@ button { font: inherit; font-size: 14.5px; color: var(--ink); background: var(--
 button:hover { background: var(--mark); }
 .empty { color: var(--muted); font-size: 15px; margin: 0; }
 .prompt { font-size: 13.5px; color: var(--muted); word-break: break-all; }
-#menu { display: none; }
+/* top bar: where you are, and the Chalk / Paper switch */
+#menu { grid-row: 1; grid-column: 2; display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 10px max(20px, env(safe-area-inset-right, 0px)) 10px 24px; border-bottom: 1.5px solid var(--stroke-soft); background: var(--panel); }
+#menu #open { display: none; }
+#menu b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px var(--mono); color: var(--muted); }
+#theme { display: inline-flex; border: 1px solid var(--chip-line); border-radius: 7px; overflow: hidden; flex: none; }
+#theme button { border: 0; border-radius: 0; background: transparent; padding: 5px 12px; color: var(--muted); }
+#theme button[aria-pressed="true"] { background: var(--amber-soft); color: var(--amber-ink); font-weight: 600; }
 /* Discover board */
-.disc-link { font-weight: 700; border-color: var(--line); border-style: dashed; }
-@media (min-width: 1281px) { .shell.discover { grid-template-columns: 290px minmax(0, 1fr); } } /* no related column on Discover */
+.disc-link { font-weight: 600; border-color: var(--chip-line); border-style: dashed; }
 #disc { overflow-y: auto; padding: 28px clamp(16px, 3vw, 44px) 64px; display: grid; gap: 44px; align-content: start; }
 .d-head h2 { font-size: clamp(2rem, 4.4vw, 3.1rem); line-height: 1.05; }
 .d-head h2 span { background: linear-gradient(transparent 60%, var(--mark) 60%, var(--mark) 92%, transparent 92%); }
@@ -71,9 +100,9 @@ button:hover { background: var(--mark); }
 .tiles, .picks { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .picks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
 .pick { border: 2px solid var(--line); border-radius: var(--wobble); padding: 14px 16px 16px; display: grid; gap: 8px; align-content: start; background-color: var(--canvas); min-width: 0; }
-.tiles .pick { background-image: repeating-linear-gradient(-41deg, var(--hatch, var(--h1)) 0 1.5px, transparent 1.5px 9px); }
-.tiles .pick:nth-child(4n+2) { --hatch: var(--h2); transform: rotate(.5deg); } .tiles .pick:nth-child(4n+3) { --hatch: var(--h3); }
-.tiles .pick:nth-child(4n) { --hatch: var(--h4); transform: rotate(-.5deg); } .tiles .pick:nth-child(4n+1) { transform: rotate(-.4deg); }
+.tiles .pick, .picks .pick { background-image: repeating-linear-gradient(-41deg, var(--hatch, var(--h1)) 0 1.5px, transparent 1.5px 9px); }
+.tiles .pick:nth-child(4n+2), .picks .pick:nth-child(4n+2) { --hatch: var(--h2); transform: rotate(.5deg); } .tiles .pick:nth-child(4n+3), .picks .pick:nth-child(4n+3) { --hatch: var(--h3); }
+.tiles .pick:nth-child(4n), .picks .pick:nth-child(4n) { --hatch: var(--h4); transform: rotate(-.5deg); } .tiles .pick:nth-child(4n+1), .picks .pick:nth-child(4n+1) { transform: rotate(-.4deg); }
 .pick .t { font-weight: 700; font-size: 1.12rem; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
 .pick .t:hover { text-decoration: underline; }
 .pick .by { font-size: 14px; color: var(--muted); }
@@ -148,12 +177,12 @@ kbd { font: inherit; font-size: 13px; border: 1.5px solid var(--muted); border-r
 .mapwrap a:hover .lbl, .mapwrap a:focus .lbl { text-decoration: underline; }
 .mapwrap .ghost { cursor: copy; } .mapwrap .asked { opacity: .45; }
 /* shared terms: the map fades except the chosen pair; the side panel holds that pair's small terms map */
-.mapgrid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-.mapgrid.open { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+.mapgrid { position: relative; } /* the shared-terms card pops up over the map, next to the label you picked */
 .mapwrap svg > * { transition: opacity .2s; } .mapwrap svg.focus > :not(.hot) { opacity: .12; }
 .mapwrap .pill:hover .lbl, .mapwrap a:focus-visible .pill .lbl { text-decoration: underline; }
 .termpanel:empty { display: none; }
-.termpanel { position: sticky; top: 0; display: grid; gap: 8px; padding: 12px 14px 14px; border: 2px solid var(--green); border-radius: var(--wobble); background: var(--canvas); }
+.termpanel { position: absolute; z-index: 5; width: min(400px, calc(100% - 24px)); overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: 5px 5px 0 -1.5px var(--canvas), 5px 5px 0 0 var(--green); animation: pop .18s ease-out; display: grid; gap: 8px; padding: 12px 14px 14px; border: 2px solid var(--green); border-radius: var(--wobble); background: var(--canvas); }
 .termpanel svg { width: 100%; height: auto; font-family: var(--hand); }
 .termpanel .chip { cursor: pointer; } .termpanel .chip.on .lbl, .termpanel a.on .lbl { font-weight: 700; }
 .termpanel a.on .chip > g > path:first-child, .termpanel a.on .chip > rect { fill: var(--mark); } /* rough.js draws the fill first */
@@ -167,7 +196,8 @@ dt.hl { background: var(--mark); display: inline-block; padding: 0 6px; }
 .hist table { border-collapse: collapse; font-size: 15px; min-width: 640px; }
 .hist th, .hist td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1.5px dashed var(--dot); vertical-align: top; }
 .hist th { border-bottom: 2px solid var(--line); } .hist td:not(:nth-child(2)) { white-space: nowrap; } /* only the title wraps */
-@media (max-width: 1100px) { .mapgrid.open { grid-template-columns: minmax(0, 1fr); } .termpanel { position: static; } }
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .termpanel { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .mapwrap svg > * { transition: none; } }
 .legend { display: flex; gap: 8px 20px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 14.5px; color: var(--muted); }
 .legend i { display: inline-block; width: 26px; height: 15px; vertical-align: -2px; margin-right: 6px; border: 2px solid var(--line); border-radius: 4px; }
@@ -175,19 +205,95 @@ dt.hl { background: var(--mark); display: inline-block; padding: 0 6px; }
 .letter { display: grid; gap: 10px; } .letter h3 { margin: 0; font-size: 1.6rem; }
 dl { margin: 0; display: grid; gap: 14px; } dt { font-weight: 700; font-size: 1.1rem; } dd { margin: 2px 0 0 18px; max-width: 72ch; }
 dd small { display: block; color: var(--muted); font-size: 14px; }
-@media (max-width: 1280px) {
-  .shell { grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-  main { grid-row: 1; grid-column: 2; }
-  #nav { grid-row: 1 / span 2; }
-  #rel { grid-column: 2; border-left: 0; border-top: 2px dashed var(--line); max-height: 38vh; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-}
+/* ---- chalk layer (Stitch design): chips, hatched cards, mono metadata ---- */
+.count, .hit, .prompt, .by, .d-meta, .est, .badge, kbd, .pile, .legend, .flash .kind, .flash .from, dd small, .termdetail small { font-family: var(--mono); }
+.count { font-size: 12.5px; }
+#q, .sketch-form input, .confirm select, #pane select { font: 13.5px var(--mono); color: var(--ink); background: var(--chip); border: 1px solid var(--chip-line); border-radius: 7px; }
+#q { padding: 8px 12px; } #q:focus, .sketch-form input:focus { outline: 2px solid var(--amber-line); outline-offset: 0; border-color: var(--amber-line); }
+summary { font: 600 11.5px/1.6 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+summary .n { font-weight: 400; }
+.paper { font-size: 14px; border: 1px solid transparent; border-radius: 6px; padding: 6px 10px; }
+.paper:hover { border-color: var(--chip-line); background: var(--chip); }
+.paper[aria-current="page"] { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber-ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--amber); }
+.views .paper { font-weight: 500; }
+/* the sidebar keeps one lettering: Kalam, like the brand, for every line in it */
+#nav, #nav .count, #nav #q, #nav .hit, #nav summary, #nav #due { font-family: var(--hand); }
+#nav .count { font-size: 14px; } #nav #q { font-size: 15px; } #nav .hit { font-size: 13.5px; }
+#nav summary { font-size: 1.05rem; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--ink); }
+#nav .paper { font-size: 15.5px; line-height: 1.3; } #nav .views .paper { font-weight: 700; }
+#nav #due:not(:empty) { font-size: 12.5px; font-weight: 700; }
+.disc-link[aria-current="page"] { border-style: solid; }
+button { font: 500 13px var(--mono); color: var(--ink); background: var(--chip); border: 1px solid var(--chip-line); border-radius: 6px; padding: 5px 12px; }
+button:hover { background: var(--chip); border-color: var(--ink); }
+button.go { background: var(--amber); border-color: var(--amber); color: #1e1e1e; font-weight: 700; }
+button.go:hover { background: var(--amber); border-color: var(--ink); }
+.answers button { font: 600 14px var(--mono); padding: 6px 18px; }
+#due:not(:empty) { font: 600 11.5px var(--mono); border: 1px solid var(--amber-line); background: var(--amber-soft); color: var(--amber-ink); border-radius: 999px; }
+mark { background: var(--amber-soft); color: var(--amber-ink); border-radius: 3px; padding: 0 2px; }
+.card { border: 1.5px solid var(--stroke-soft); border-radius: 7px 4px 8px 5px; padding: 12px 14px 14px; gap: 6px; background: var(--well); }
+.card a.t { font-size: 15px; font-weight: 600; }
+.card p { font-size: 13.5px; line-height: 1.5; }
+.row { font-size: 13px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; background: var(--ink); color: var(--canvas); border-radius: 8px; padding: 8px 14px; font: 13px var(--sans); }
+/* related reads under the sketch */
+#rel { max-width: 1240px; margin: 0 auto; padding: 8px max(16px, env(safe-area-inset-right, 0px)) 72px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 18px; }
+@media (min-width: 700px) { #rel { padding-left: 36px; padding-right: 36px; } }
+.rel-head { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; padding-top: 22px; border-top: 1.5px dashed var(--stroke-soft); }
+.rel-head h2 { font: italic 700 1.5rem/1.2 var(--hand); }
+.study-cta { margin-left: auto; text-decoration: none; font: 700 13px var(--mono); color: #1e1e1e; background: var(--amber); border: 1px solid var(--amber); border-radius: 6px; padding: 7px 14px; }
+.study-cta:hover { border-color: var(--ink); }
+.relgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.relgrid section { display: grid; gap: 10px; align-content: start; }
+.relgrid h3 { margin: 0; font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+@media (max-width: 860px) { .relgrid { grid-template-columns: minmax(0, 1fr); } .study-cta { margin-left: 0; } }
+/* Discover */
+#disc, #pane { padding-top: 34px; }
+#disc { max-width: 1320px; width: 100%; justify-self: center; gap: 48px; }
+.d-head { display: grid; gap: 10px; }
+.d-head h2 { font-size: clamp(2rem, 4.4vw, 3rem); }
+.d-head h2 span, h1 span { background: linear-gradient(transparent 58%, var(--mark) 58%, var(--mark) 90%, transparent 90%); }
+.d-head p { font-size: 15px; line-height: 1.6; max-width: 76ch; margin: 0; }
+.d-meta, .d-head .d-meta { font-size: 12.5px; gap: 6px 18px; }
+.d-meta a { color: var(--blue); }
+.d-sec { gap: 16px; }
+.d-sec h3 { font: italic 700 clamp(1.4rem, 2.4vw, 1.7rem)/1.2 var(--hand); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-top: 8px; }
+.stat { display: grid; gap: 2px; padding: 12px 16px; border: 1.5px solid var(--stroke-soft); border-radius: 7px 4px 8px 5px; background: var(--well); text-decoration: none; color: inherit; }
+a.stat:hover { border-color: var(--amber-line); }
+.stat b { font: italic 700 1.9rem/1.1 var(--hand); color: var(--amber-ink); }
+.stat span { font: 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.sketch-form { padding: 16px 18px; border: 1.5px dashed var(--amber-line); border-radius: 8px 5px 9px 6px; background: color-mix(in srgb, var(--amber) 4%, var(--canvas)); }
+.sketch-form input { padding: 9px 14px; }
+.pick { --hc: var(--cyan); border: 1.5px solid var(--stroke-soft); border-radius: 7px 4px 8px 5px; padding: 16px 18px 16px; gap: 10px; background-color: var(--well); }
+.tiles .pick, .picks .pick { background-color: color-mix(in srgb, var(--hc) var(--tint), var(--canvas)); border-color: color-mix(in srgb, var(--hc) 70%, transparent);
+  background-image: repeating-linear-gradient(-41deg, color-mix(in srgb, var(--hc) var(--hatch), transparent) 0 2px, transparent 2px 7px); }
+.tiles .pick:nth-child(4n+2), .picks .pick:nth-child(4n+2) { --hc: var(--violet); } .tiles .pick:nth-child(4n+3), .picks .pick:nth-child(4n+3) { --hc: var(--green); } .tiles .pick:nth-child(4n), .picks .pick:nth-child(4n) { --hc: var(--amber); }
+.pick .t { font: 600 1.02rem/1.35 var(--sans); }
+.pick .by { font-size: 12px; line-height: 1.5; }
+.pick .abs { font-size: 14px; line-height: 1.55; color: var(--ink); opacity: .88; }
+.badge { font-size: 11.5px; font-weight: 600; border: 1px solid var(--chip-line); background: var(--chip); padding: 1px 8px; border-radius: 4px; }
+.badge.up { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber-ink); }
+.badge.fresh { border-color: var(--green); color: var(--green); }
+.badge.done { background: var(--green); border-color: var(--green); color: #102a14; }
+.match { font: 12.5px/1.5 var(--mono); }
+.match b { color: var(--amber-ink); font-weight: 600; }
+.mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
+.mini li { counter-increment: s; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; font-size: 13.5px; line-height: 1.45;
+  padding: 6px 10px; background: color-mix(in srgb, var(--canvas) 70%, transparent); border: 1px solid var(--stroke-soft); border-radius: 5px; }
+.mini li::before { content: counter(s, decimal-leading-zero); grid-row: span 2; font: 600 11.5px/1.6 var(--mono); color: var(--hc, var(--amber-ink)); }
+.mini b { font: 600 12px var(--mono); color: var(--hc, var(--amber-ink)); }
+.mini span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wait, .confirm { border: 1.5px dashed var(--chip-line); border-radius: 7px; }
+.bar { border: 1px solid var(--chip-line); border-radius: 5px; }
+.bar i { background: repeating-linear-gradient(-41deg, var(--amber) 0 2px, transparent 2px 7px); }
+.hist th { font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1.5px solid var(--line); }
+.hist td { border-bottom: 1px dashed var(--stroke-soft); }
+@media (max-width: 1100px) { .shell { grid-template-columns: 260px minmax(0, 1fr); } }
 @media (max-width: 900px) {
-  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-  #menu { display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 2px solid var(--line); background: var(--panel); }
-  #menu b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  main { grid-row: 2; grid-column: 1; }
-  #rel { grid-row: 3; grid-column: 1; }
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  #menu { grid-column: 1; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  #menu #open { display: inline-block; }
+  main { grid-column: 1; }
   #nav { position: fixed; inset: 0 auto 0 0; width: min(86vw, 330px); z-index: 10; transform: translateX(-105%); transition: transform .2s; grid-row: auto; }
   #nav.open { transform: none; box-shadow: 0 0 0 100vmax #0006; }
 }
@@ -196,7 +302,8 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
 </head>
 <body>
 <div class="shell">
-  <div id="menu"><button type="button" id="open" aria-controls="nav" aria-expanded="false">Papers</button><b id="cur"></b></div>
+  <div id="menu"><button type="button" id="open" aria-controls="nav" aria-expanded="false">Papers</button><b id="cur"></b>
+    <span id="theme" role="group" aria-label="Theme"><button type="button" data-theme="chalk">Chalk</button><button type="button" data-theme="paper">Paper</button></span></div>
   <aside id="nav" aria-label="Papers by category">
     <div><h1><span>Paper Sketches</span></h1><p class="count" id="count"></p></div>
     <input id="q" type="search" placeholder="Search your sketches  ( / )" aria-label="Search your sketches" autocomplete="off">
@@ -210,8 +317,10 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     <p class="count" id="hits" hidden></p>
     <nav id="cats"></nav>
   </aside>
-  <main><iframe id="view" title="Paper sketch" hidden></iframe><div id="disc" hidden></div><div id="pane" hidden></div></main>
-  <aside id="rel" aria-label="Related papers"></aside>
+  <main>
+    <div id="read" hidden><iframe id="view" title="Paper sketch" hidden></iframe><section id="rel" aria-label="Related papers" hidden></section></div>
+    <div id="disc" hidden></div><div id="pane" hidden></div>
+  </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
 <script>
@@ -253,18 +362,20 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     const lib1 = p.related.map(id => byId[id]).filter(Boolean);
     const n = p.glossary.length + p.scoreboard.length;
     $("rel").replaceChildren(
-      ...(n ? [h("a", { class: "paper disc-link", href: "#study/" + encodeURIComponent(p.id) }, `Study this paper: ${n} cards`)] : []),
-      h("section", { style: "display:grid;gap:10px;align-content:start" }, h("h2", {}, "In your library"),
+      h("div", { class: "rel-head" }, h("h2", {}, "Related & next reads"),
+        n ? h("a", { class: "study-cta", href: "#study/" + encodeURIComponent(p.id) }, `Study this paper: ${n} cards`) : null),
+      h("div", { class: "relgrid" },
+      h("section", {}, h("h3", {}, "In your library"),
         lib1.length ? lib1.map(r => h("div", { class: "card" }, h("a", { class: "t", href: "#" + encodeURIComponent(r.id) }, r.title), h("p", {}, r.tldr)))
           : h("p", { class: "empty" }, papers.length === 1 ? "This is your only paper so far. Sketch more and related ones will show up here."
             : "Nothing in your library shares a topic with this paper yet.")),
-      h("section", { style: "display:grid;gap:10px;align-content:start" }, h("h2", {}, "Worth sketching next"),
+      h("section", {}, h("h3", {}, "Worth sketching next"),
         p.suggestions.length ? p.suggestions.map(s => {
           const prompt = "sketch this paper " + s.url, btn = h("button", { type: "button" }, "Copy prompt");
           btn.addEventListener("click", () => copyPrompt(btn, prompt));
           return h("div", { class: "card" }, h("a", { class: "t", href: s.url, target: "_blank", rel: "noopener" }, s.title),
             h("div", { class: "row" }, s.year ? h("span", {}, String(s.year)) : null, btn, h("span", { class: "prompt" }, prompt)));
-        }) : h("p", { class: "empty" }, "No suggestions were saved for this paper.")));
+        }) : h("p", { class: "empty" }, "No suggestions were saved for this paper."))));
   }
 
   // ---- Discover: what to sketch next (discover.json is fetched daily by CI) ----
@@ -444,6 +555,14 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     const busy = jobs.some(j => ["queued", "preparing", "starting", "writing"].includes(j.status)) || models.some(m => m.ok === null);
     if (busy) pollTimer = setTimeout(poll, 4000);
   }
+  // the library at a glance, counted from library.json
+  function stats() {
+    const terms = papers.reduce((n, p) => n + p.glossary.length, 0), cards = terms + papers.reduce((n, p) => n + p.scoreboard.length, 0);
+    const next = new Set(papers.flatMap(p => p.suggestions).filter(s => !byId[sketchIdOf(s.url)]).map(s => s.title.toLowerCase())).size;
+    const stat = (v, l, href) => h(href ? "a" : "div", href ? { class: "stat", href } : { class: "stat" }, h("b", {}, String(v)), h("span", {}, l));
+    return h("div", { class: "stats" }, stat(papers.length, papers.length === 1 ? "paper sketched" : "papers sketched"),
+      stat(terms, "glossary terms", "#terms"), stat(cards, "study cards", "#study"), stat(next, "suggested next reads"));
+  }
   async function discover() {
     if (disc === null) {
       try { disc = await (await fetch("discover.json", { cache: "no-cache" })).json(); } catch { disc = false; }
@@ -457,6 +576,9 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     // discover.json is refreshed twice a day, so its "sketched" flag misses newer sketches: ask the library itself
     const done = c => !!(c.sketched || byId[libId(c.id)]);
     const newFirst = list => list.map(c => ({ ...c, sketched: done(c) })).sort((a, b) => a.sketched - b.sketched); // stable: keeps the ranking
+    // a paper you already sketched shows its own big picture instead of the abstract
+    const mini = c => { const bp = c.sketched && byId[libId(c.id)]?.bigPicture; return bp?.length ? h("ol", { class: "mini" },
+      bp.map(s => h("li", {}, h("b", {}, s.label), h("span", {}, s.text)))) : null; };
     const card = c => {
       const prompt = "sketch this paper " + c.url, fresh = !firstVisit && seen && !seen.has(c.id);
       let action;
@@ -474,7 +596,7 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
           fresh ? h("span", { class: "badge fresh" }, "new since your last visit") : null, c.sketched ? h("span", { class: "badge done" }, "sketched") : null),
         h("a", { class: "t", href: c.url, target: "_blank", rel: "noopener" }, c.title),
         h("span", { class: "by" }, c.authors.join(", ") + (c.moreAuthors ? ` +${c.moreAuthors}` : "") + (c.categories?.length ? " · " + c.categories.join(", ") : "")),
-        c.abstract ? h("p", { class: "abs" }, c.abstract) : null,
+        mini(c) || (c.abstract ? h("p", { class: "abs" }, c.abstract) : null),
         c.matches?.length ? h("p", { class: "match" }, "matches your sketches: ", h("b", {}, c.matches.join(", "))) : null,
         h("div", { class: "row" }, action));
     };
@@ -515,6 +637,7 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
         : disc.personal ? "Fresh papers from the categories you sketch, most recent first. List the topics you want in interests.json to choose them yourself. "
         : "Sketch a paper or list topics in interests.json and these picks will follow them. Until then: the newest in four popular categories. ")
         + `Updated ${ago(disc.updated)}.`), topicsLine, hint),
+      stats(),
       ...[form, local ? h("div", { class: "queue d-sec" }) : null].filter(Boolean), // replaceChildren would print null as text
       ...sections);
     if (local) poll();
@@ -726,11 +849,31 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
       svg.append(pill); hot.get(e.pair).push(pill, nodeEl.get(e.a.key), nodeEl.get(e.b.key));
     });
     const panel = h("aside", { class: "termpanel", "aria-label": "Shared terms" }), grid = h("div", { class: "mapgrid" }, h("div", { class: "mapwrap" }, svg), panel);
+    let opener = null; // the green label that opened the card, to put focus back on close
     function openPair(key) {
       svg.classList.add("focus"); svg.querySelectorAll(".hot").forEach(el => el.classList.remove("hot")); hot.get(key).forEach(el => el.classList.add("hot"));
-      grid.classList.add("open"); termPanel(panel, pairsOf.get(key), closePair);
+      opener = hot.get(key)[1];
+      panel.style.animation = "none"; panel.offsetWidth; panel.style.animation = ""; // replay the pop when switching pairs
+      termPanel(panel, pairsOf.get(key), closePair);
+      place(opener.getBoundingClientRect());
     }
-    function closePair() { svg.classList.remove("focus"); grid.classList.remove("open"); panel.replaceChildren(); }
+    // put the card under the label (above it when there's no room), inside the map's box
+    function place(at) {
+      const g = grid.getBoundingClientRect(), pad = 12;
+      panel.style.maxHeight = Math.max(260, g.height - 2 * pad) + "px";
+      const pw = panel.offsetWidth, ph = panel.offsetHeight;
+      const left = Math.min(Math.max(at.left + at.width / 2 - g.left - pw / 2, pad), Math.max(pad, g.width - pw - pad));
+      const below = at.bottom - g.top + 10, above = at.top - g.top - ph - 10;
+      const top = below + ph <= g.height - pad ? below : above >= pad ? above : Math.max(pad, Math.min(below, g.height - ph - pad));
+      panel.style.left = left + "px"; panel.style.top = top + "px";
+      panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    function closePair() {
+      const wasInside = panel.contains(document.activeElement);
+      svg.classList.remove("focus"); panel.replaceChildren(); panel.removeAttribute("style");
+      if (wasInside) opener?.focus({ preventScroll: true });
+      opener = null;
+    }
     svg.addEventListener("click", e => { if (e.target === svg) closePair(); }); // a click on empty map closes the panel
     grid.addEventListener("keydown", e => { if (e.key === "Escape") closePair(); });
     const toggle = h("input", { type: "checkbox", id: "ghosts" }); toggle.checked = ghosts;
@@ -838,7 +981,7 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     pinged = null; // a new view sets its own title
     const want = decodeURIComponent(location.hash.slice(1)), p = byId[want], [view, arg] = want.split("/");
     const mode = p ? "paper" : VIEWS[view] ? view : "discover"; // empty hash, #discover or an unknown id: the Discover home page
-    $("view").hidden = mode !== "paper"; $("disc").hidden = mode !== "discover"; $("pane").hidden = !VIEWS[mode]; $("rel").hidden = mode !== "paper";
+    $("read").hidden = $("view").hidden = $("rel").hidden = mode !== "paper"; $("disc").hidden = mode !== "discover"; $("pane").hidden = !VIEWS[mode];
     $("pane").dataset.view = VIEWS[mode] ? mode : "";
     const home = mode !== "paper";
     document.querySelector(".shell").classList.toggle("discover", home);
@@ -846,10 +989,33 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
     $("nav").classList.remove("open"); $("open").setAttribute("aria-expanded", "false");
     if (VIEWS[mode]) { document.title = NAMES[mode] + " · Paper Sketches"; $("cur").textContent = NAMES[mode]; $("pane").scrollTop = 0; VIEWS[mode](arg || ""); return; }
     if (home) { document.title = "Discover · Paper Sketches"; $("cur").textContent = "Discover"; discover(); return; }
-    if ($("view").dataset.id !== p.id) { $("view").src = "papers/" + encodeURIComponent(p.id) + ".html"; $("view").dataset.id = p.id; }
+    if ($("view").dataset.id !== p.id) { $("view").src = "papers/" + encodeURIComponent(p.id) + ".html"; $("view").dataset.id = p.id; $("read").scrollTop = 0; }
     document.title = p.title + " · Paper Sketches";
     $("cur").textContent = p.title;
     related(p);
+  }
+  // Chalk / Paper: the shell and the open sketch switch together
+  const frameDoc = () => { try { return $("view").contentDocument; } catch { return null; } };
+  function setTheme(t) {
+    const v = t === "paper" ? "light" : "dark";
+    document.documentElement.dataset.theme = v; store.set("ps-theme", t);
+    const d = frameDoc(); if (d?.documentElement) d.documentElement.dataset.theme = v;
+    document.querySelectorAll("#theme button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.theme === t)));
+  }
+  setTheme(document.documentElement.dataset.theme === "light" ? "paper" : "chalk");
+  $("theme").addEventListener("click", e => { const t = e.target.closest("button")?.dataset.theme; if (t) setTheme(t); });
+  // the sketch frame takes its content's height, so the column scrolls once and related reads follow the sketch
+  let fitObs = null;
+  const fit = () => { const b = frameDoc()?.body; if (b) $("view").style.height = Math.ceil(b.getBoundingClientRect().height) + "px"; };
+  $("view").addEventListener("load", () => {
+    const d = frameDoc(), w = $("view").contentWindow; if (!d?.body) return;
+    d.documentElement.dataset.theme = document.documentElement.dataset.theme;
+    w.psToast = toast; // the sketch's own toast would land at the bottom of a very tall frame
+    fitObs?.disconnect(); fitObs = new w.ResizeObserver(fit); fitObs.observe(d.body); fit();
+  });
+  function toast(msg) {
+    document.querySelector(".toast")?.remove();
+    const t = h("div", { class: "toast", role: "status" }, msg); document.body.append(t); setTimeout(() => t.remove(), 2000);
   }
   $("open").addEventListener("click", () => { const o = $("nav").classList.toggle("open"); $("open").setAttribute("aria-expanded", String(o)); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") $("nav").classList.remove("open"); });

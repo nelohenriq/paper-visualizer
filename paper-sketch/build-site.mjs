@@ -68,7 +68,7 @@ const library = {
   papers: papers.map(({ id, data: d }, i) => ({
     id, title: d.title, venue: d.venue || "", tldr: d.tldr, categories: d.categories || [], tags: d.tags || [],
     related: related(i), suggestions: d.suggestions || [],
-    glossary: d.glossary || [], scoreboard: d.scoreboard || [], text: texts[i]
+    glossary: d.glossary || [], scoreboard: d.scoreboard || [], bigPicture: d.bigPicture || [], text: texts[i]
   })).sort((a, b) => a.title.localeCompare(b.title)),
   concepts,
   shared: [...pairs.values()].map(p => ({ a: p.a, b: p.b, terms: [...p.terms.values()].sort((x, y) => x.term.localeCompare(y.term)) }))

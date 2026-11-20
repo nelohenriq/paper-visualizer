@@ -1,129 +1,173 @@
 <title>__PAPER_TITLE__</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap">
+<script>
+  // Theme: inside the library the reader's choice (Chalk or Paper) is stored under ps-theme; a standalone page follows the system.
+  try { const t = localStorage.getItem("ps-theme"); if (t === "chalk" || t === "paper") document.documentElement.dataset.theme = t === "chalk" ? "dark" : "light"; } catch (e) {}
+</script>
 <style>
-/* Layout: an Excalidraw-style whiteboard. Scoreboard of headline numbers first, then the argument as big filled boxes
-   with arrows, then one drawn frame per component (diagram + equations left, sticky notes right). Every JSON field shows. */
+/* Layout: a chalkboard reading sheet (Stitch "technical paper sketches" design). Header with ids and actions, the TL;DR as
+   a 10-second takeaway, a jump-to row, then numbered sections: scoreboard cards, big-picture cards, one hatched frame per
+   component (two per row), key numbers, limitations, glossary. Every JSON field shows; nothing is added to it. */
 :root {
-  --canvas: #ffffff;
-  --ink: #1e1e1e;        /* strokes and text */
-  --muted: #5c5f66;
-  --red: #e03131; --green: #2f9e44; --blue: #1971c2; --yellow: #f08c00; --violet: #6741d9; --cyan: #0c8599;  /* hachure fills */
-  --note: #fff3bf;       /* sticky note */
-  --warn: #ffe3e3;       /* limitation sticky */
-  --mark: #ffec99;       /* highlighter */
-  --well: #f1f3f5;       /* equation well */
-  --dot: #d9dde3;        /* canvas dot grid */
-  --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive;
+  --canvas: #fdfdfb; --dot: #d9dde3; --ink: #1e1e1e; --muted: #5c5f66; --faint: #868991;
+  --stroke: #1e1e1e; --stroke-soft: rgba(0, 0, 0, .28); --well: #f3f3ef; --chip: #ffffff; --chip-line: #c9cbd1; --side: #f6f6f3;
+  --amber: #f08c00; --amber-ink: #8a5a00; --amber-soft: #fff3bf; --amber-line: #e0a800; --marker: #ffe066;
+  --cyan: #1098ad; --violet: #7048e8; --emerald: #2f9e44; --red: #e03131; --blue: #1971c2;
+  --hatch: 22%; --tint: 6%; --sticky-bg: #fff3bf; --sticky-ink: #3b2f00; --sticky-line: #f08c00;
+  --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive; --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --canvas: #121212; --ink: #e3e3e8; --muted: #a2a6b0; --red: #ff6b6b; --green: #69db7c; --blue: #74c0fc;
-    --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; --dot: #2a2c31; color-scheme: dark; }
+  :root:not([data-theme="light"]) {
+    --canvas: #121212; --dot: #2a2c31; --ink: #e3e3e8; --muted: #9b9fa8; --faint: #6e727b;
+    --stroke: rgba(255, 255, 255, .72); --stroke-soft: rgba(255, 255, 255, .26); --well: #1a1b1e; --chip: #1b1c20; --chip-line: #3a3c44; --side: #141416;
+    --amber: #ffd43b; --amber-ink: #ffd43b; --amber-soft: #2a220f; --amber-line: #b89438; --marker: #614605;
+    --cyan: #66d9e8; --violet: #b197fc; --emerald: #69db7c; --red: #ff8787; --blue: #74c0fc;
+    --hatch: 9%; --tint: 5%; --sticky-bg: #2f2a10; --sticky-ink: #fff3bf; --sticky-line: #ffd43b; color-scheme: dark;
+  }
 }
-:root[data-theme="dark"] { --canvas: #121212; --ink: #e3e3e8; --muted: #a2a6b0; --red: #ff6b6b; --green: #69db7c; --blue: #74c0fc;
-  --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; --dot: #2a2c31; color-scheme: dark; }
+:root[data-theme="dark"] {
+  --canvas: #121212; --dot: #2a2c31; --ink: #e3e3e8; --muted: #9b9fa8; --faint: #6e727b;
+  --stroke: rgba(255, 255, 255, .72); --stroke-soft: rgba(255, 255, 255, .26); --well: #1a1b1e; --chip: #1b1c20; --chip-line: #3a3c44; --side: #141416;
+  --amber: #ffd43b; --amber-ink: #ffd43b; --amber-soft: #2a220f; --amber-line: #b89438; --marker: #614605;
+  --cyan: #66d9e8; --violet: #b197fc; --emerald: #69db7c; --red: #ff8787; --blue: #74c0fc;
+  --hatch: 9%; --tint: 5%; --sticky-bg: #2f2a10; --sticky-ink: #fff3bf; --sticky-line: #ffd43b; color-scheme: dark;
+}
 
 *, *::before, *::after { box-sizing: border-box; }
-body { position: relative; isolation: isolate; color: var(--ink); font: 17px/1.45 var(--hand);
+body { margin: 0; color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased;
   background-color: var(--canvas); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px); background-size: 26px 26px; }
-/* subject doodles: margins on wide screens, a cluster beside the title; never on phones */
-#bg { position: absolute; left: 0; top: 0; width: 100%; z-index: -1; pointer-events: none; overflow: hidden; }
-#bg svg { position: absolute; overflow: visible; }
-.hero-art { position: absolute; right: 0; top: 0; width: 330px; height: 250px; pointer-events: none; }
-@media (max-width: 1080px) { .hero-art { display: none; } }
-header { position: relative; }
-main { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding-block: 36px 96px;
+main { max-width: 1240px; margin: 0 auto; padding-block: 34px 72px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-section, header, .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
-h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.08; text-wrap: balance; }
-h2 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
+@media (min-width: 700px) { main { padding-left: max(36px, env(safe-area-inset-left, 0px)); padding-right: max(36px, env(safe-area-inset-right, 0px)); } }
 a { color: var(--blue); }
-a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-.ref { font-size: 15px; color: var(--muted); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+button { font: inherit; color: inherit; cursor: pointer; }
 
-/* sketch layer: an svg under each .sk element, redrawn by script */
-.sk { position: relative; isolation: isolate; }
-/* z-index -1 inside the isolated .sk: drawings sit under the element's own text, including bare text nodes */
-.sk > svg.ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: -1; }
+/* shared pieces: hatched cards (Excalidraw-style hachure at -41deg), wobbly corners, tilt */
+.hatch { --hc: var(--cyan); background-color: color-mix(in srgb, var(--hc) var(--tint), var(--canvas));
+  background-image: repeating-linear-gradient(-41deg, color-mix(in srgb, var(--hc) var(--hatch), transparent) 0 2px, transparent 2px 7px);
+  border: 1.5px solid color-mix(in srgb, var(--hc) 70%, transparent); }
+.c-cyan { --hc: var(--cyan); } .c-violet { --hc: var(--violet); } .c-emerald { --hc: var(--emerald); } .c-amber { --hc: var(--amber); } .c-red { --hc: var(--red); } .c-blue { --hc: var(--blue); }
+.r1 { border-radius: 7px 4px 8px 5px; } .r2 { border-radius: 4px 8px 5px 7px; }
+.tool { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none; background: var(--chip); border: 1px solid var(--chip-line); border-radius: 5px; padding: 6px 11px; font: 500 12.5px var(--mono); color: var(--ink); }
+.tool:hover { border-color: var(--stroke); }
+mark.term { background: var(--amber-soft); color: var(--amber-ink); border: 1px solid var(--amber-line); border-radius: 4px; padding: 0 5px; font-weight: 700; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10; background: var(--ink); color: var(--canvas); border-radius: 8px; padding: 8px 14px; font: 13px var(--sans); }
 
 /* header */
-header { gap: 18px; }
-h1 { font-size: clamp(2.4rem, 7vw, 5.2rem); max-width: 18ch; }
-@media (min-width: 1081px) { header > :not(.hero-art) { max-width: calc(100% - 350px); } }
-h1 span { background: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 92%, transparent 92%); }
-.byline { margin: 0; color: var(--muted); }
-.tldr { max-width: 62ch; padding: 18px 22px 20px; font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.4; transform: rotate(-.6deg); }
+.ph-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ph-id { font: 600 15px var(--mono); background: var(--chip); border: 1px solid var(--chip-line); border-radius: 5px; padding: 5px 10px; }
+.ph-venue { font: 500 14px var(--mono); color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, transparent); border: 1px solid color-mix(in srgb, var(--blue) 40%, transparent); border-radius: 5px; padding: 5px 10px; }
+.ph-act { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+h1 { margin: 20px 0 4px; font: 700 clamp(1.6rem, 2.8vw, 2.2rem)/1.25 var(--hand); max-width: 46ch; text-wrap: balance; }
+.ph-auth { margin: 6px 0 0; font: 14.5px/1.5 var(--mono); color: var(--muted); }
+.ph-auth span { color: var(--blue); }
+.take10 { position: relative; margin-top: 34px; padding: 30px 26px 20px; background: var(--sticky-bg); border: 1.5px solid var(--sticky-line); border-radius: 4px 8px 5px 7px; transform: rotate(-.25deg); }
+.take10-tab { position: absolute; top: -15px; left: 22px; background: var(--amber); color: #1e1e1e; font: 700 13px var(--mono); letter-spacing: .07em; text-transform: uppercase; padding: 4px 12px; border-radius: 3px; transform: rotate(-1deg); }
+.take10-body { margin: 0; font: 400 clamp(1.08rem, 1.8vw, 1.22rem)/1.6 var(--hand); color: var(--sticky-ink); }
+.take10-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px 30px; margin-top: 16px; padding-top: 14px;
+  border-top: 1px dashed color-mix(in srgb, var(--sticky-line) 45%, transparent); font: 13.5px/1.55 var(--mono); color: var(--sticky-ink); }
+.take10-grid .k { opacity: .7; } .take10-grid b { font-weight: 600; }
+.jump { display: flex; align-items: center; gap: 8px; overflow-x: auto; margin-top: 28px; padding-bottom: 6px; scrollbar-width: thin; }
+.jump-l { font: 500 11px var(--mono); color: var(--faint); text-transform: uppercase; white-space: nowrap; }
+.jump a { font: 13px var(--mono); white-space: nowrap; text-decoration: none; color: var(--ink); background: var(--chip); border: 1px solid var(--chip-line); border-radius: 6px; padding: 6px 12px; }
+.jump a:hover { border-color: var(--amber-line); color: var(--amber-ink); }
+
+/* numbered section heads */
+.s-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 64px 0 20px; scroll-margin-top: 16px; }
+.s-num { font: 700 14px var(--mono); color: var(--amber-ink); background: var(--amber-soft); border: 1px solid var(--amber-line); border-radius: 4px; padding: 3px 8px; white-space: nowrap; }
+h2 { margin: 0; font: italic 700 1.5rem/1.2 var(--hand); }
+.s-sub { font: 13px var(--mono); color: var(--muted); }
+.s-ref { margin-left: auto; font: 12.5px var(--mono); color: var(--faint); }
 
 /* scoreboard */
-.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 22px; }
-.score { padding: 18px 18px 20px; display: grid; gap: 2px; align-content: start; min-width: 0; }
-.score:nth-child(odd) { transform: rotate(-.8deg); } .score:nth-child(even) { transform: rotate(.7deg); }
-.score b { font-size: clamp(2.6rem, 5.4vw, 3.8rem); line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.score .lab { font-size: 18px; font-weight: 700; line-height: 1.2; }
-.score .vs { font-size: 15px; color: var(--muted); line-height: 1.3; margin-top: 4px; }
+.sbgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px; }
+.sb { display: flex; flex-direction: column; gap: 6px; padding: 14px 14px 12px; min-height: 210px; min-width: 0; }
+.sb:nth-child(odd) { transform: rotate(-.5deg); } .sb:nth-child(even) { transform: rotate(.4deg); }
+.sb-tag { font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--hc); }
+.sb-val { font: italic 700 1.9rem/1.1 var(--hand); color: var(--hc); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sb-lab { margin: 0; font: 500 15px/1.4 var(--sans); }
+.sb-foot { margin-top: auto; padding-top: 10px; border-top: 1px dashed color-mix(in srgb, var(--hc) 40%, transparent); font: 11.5px/1.45 var(--mono); color: var(--muted); }
 
-/* flows: boxes + rough arrows; horizontal when they fit, stacked otherwise (switched by script) */
-.flow { display: flex; gap: 60px; align-items: stretch; }
-.flow.vertical { flex-direction: column; gap: 46px; }
-.node { flex: 1 1 0; min-width: 0; padding: 14px 16px 16px; display: grid; gap: 4px; align-content: start; }
-.node b { font-size: 1.3rem; line-height: 1.15; }
-.node span { font-size: 15.5px; line-height: 1.35; overflow-wrap: anywhere; }
-.big .node { padding: 20px 20px 22px; }
-.big .node b { font-size: clamp(1.5rem, 2.4vw, 2rem); }
-.big .node span { font-size: 17px; }
+/* big picture */
+.bpgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 22px; }
+.bp { padding: 16px 18px 20px; min-height: 170px; min-width: 0; }
+.bp:nth-child(odd) { transform: rotate(-.8deg); } .bp:nth-child(even) { transform: rotate(.6deg); }
+.bp.last { box-shadow: 5px 5px 0 -1.5px var(--canvas), 5px 5px 0 0 var(--hc); }
+.bp-badge { display: inline-block; font: 600 12.5px var(--mono); color: var(--hc); background: color-mix(in srgb, var(--hc) 22%, var(--canvas)); border-radius: 3px; padding: 2px 8px; }
+.bp p { margin: 12px 0 0; font: 16px/1.55 var(--sans); }
 
-/* component frames */
-.frames { display: grid; grid-template-columns: minmax(0, 1fr); gap: 54px; }
-.panel { padding: 30px 26px 28px; gap: 22px; }
-.p-label { position: absolute; top: -17px; left: 18px; background: var(--canvas); padding: 0 10px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; max-width: calc(100% - 36px); }
-.p-label h3 { font-size: clamp(1.35rem, 2.6vw, 1.75rem); }
-.p-body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 26px 32px; align-items: start; }
-.panel.solo .p-body { grid-template-columns: minmax(0, 1fr); }
-.p-main { display: grid; gap: 22px; min-width: 0; }
-.stickies { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 14px; min-width: 0; }
-.sticky { padding: 12px 14px 14px; font-size: 15.5px; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
-.sticky:nth-child(3n+1) { transform: rotate(-1deg); } .sticky:nth-child(3n+2) { transform: rotate(.8deg); } .sticky:nth-child(3n) { transform: rotate(-.3deg); }
-.eq { padding: 14px 18px; overflow-x: auto; font-size: 1.15rem; background: var(--well); }
+/* component frames, two per row */
+.pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 64px; align-items: stretch; }
+.pframe { display: flex; flex-direction: column; gap: 16px; padding: 22px; min-width: 0; scroll-margin-top: 16px; border-radius: 10px 6px 12px 7px; }
+.p-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.p-head h3 { margin: 0; flex: 1 1 200px; font: italic 700 1.35rem/1.2 var(--hand); }
+.p-head .s-ref { margin-left: 0; }
+.steps { display: grid; gap: 2px; }
+.step { background: var(--well); border: 1.5px solid var(--stroke-soft); border-radius: 6px 4px 6px 5px; padding: 10px 14px; }
+.step b { display: block; font: 700 14px var(--mono); color: var(--hc); }
+.step span { display: block; margin-top: 3px; font: 13px/1.5 var(--mono); opacity: .88; overflow-wrap: anywhere; }
+.step.last { border-color: color-mix(in srgb, var(--hc) 80%, transparent); }
+.down { text-align: center; color: var(--muted); line-height: 1.2; }
+.take { background: var(--well); border: 1.5px solid var(--stroke-soft); border-radius: 6px; padding: 14px 16px; }
+.take-h { font: 600 13px var(--mono); color: var(--amber-ink); margin-bottom: 8px; }
+.take ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font: 14px/1.5 var(--sans); }
+.eqs { display: grid; gap: 10px; }
+.eq { position: relative; padding: 12px 64px 14px 18px; background: var(--well); border: 1.5px dashed var(--chip-line); border-radius: 5px; overflow-x: auto; font-size: 1.1rem; }
+.eq-l { font: 500 11px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
 .eq math { display: block; }
-.eq code { font: 14px ui-monospace, Consolas, monospace; color: var(--muted); white-space: pre-wrap; }
-@media (max-width: 860px) { .p-body { grid-template-columns: minmax(0, 1fr); } }
+.eq code { font: 13px var(--mono); color: var(--emerald); white-space: pre-wrap; }
+.eq .tex { position: absolute; top: 8px; right: 8px; background: var(--chip); border: 1px solid var(--chip-line); border-radius: 4px; padding: 2px 7px; font: 500 11px var(--mono); color: var(--muted); }
+.eq .tex[aria-pressed="true"] { color: var(--emerald); border-color: var(--emerald); }
 
-/* results */
-.r-cap { margin: 0; max-width: 72ch; }
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); gap: 30px 44px; }
-.chart { margin: 0; display: grid; gap: 6px; min-width: 0; }
-.chart h3 { font-size: 1.4rem; }
-.chart svg { width: 100%; max-width: 680px; height: auto; display: block; overflow: visible; font-family: var(--hand); }
-.chart .lab { fill: var(--ink); font-size: 16px; }
-.chart .val { fill: var(--muted); font-size: 16px; }
-.chart .tick { fill: var(--muted); font-size: 14px; }
-.chart .hl .lab, .chart .hl .val { fill: var(--red); font-weight: 700; }
-.tablewrap { overflow-x: auto; padding: 10px 6px; }
-table { border-collapse: collapse; min-width: 100%; font-size: 16px; color: var(--ink); }
-th { text-align: left; padding: 8px 14px; font-weight: 700; border-bottom: 2px dashed var(--ink); vertical-align: bottom; }
-td { padding: 7px 14px; border-bottom: 1px dashed var(--muted); }
+/* key numbers */
+.res { padding: 18px 20px; border-radius: 10px 6px 12px 7px; display: grid; gap: 16px; }
+.res-cap { margin: 0; font: 12.5px/1.5 var(--mono); color: var(--muted); max-width: 90ch; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 20px 40px; }
+.chart { margin: 0; display: grid; gap: 4px; min-width: 0; }
+.chart h3 { margin: 0; font: 600 12px var(--mono); color: var(--hc); text-transform: uppercase; letter-spacing: .05em; }
+.chart svg { width: 100%; max-width: 680px; height: auto; display: block; overflow: visible; font-family: var(--mono); }
+.chart .lab { fill: var(--ink); font-size: 14px; } .chart .val { fill: var(--muted); font-size: 14px; } .chart .tick { fill: var(--faint); font-size: 12px; }
+.chart .axis { stroke: var(--muted); stroke-width: 1.5; } .chart .stem { stroke: var(--faint); stroke-width: 1.5; } .chart .dot { fill: var(--faint); }
+.chart .hl .lab, .chart .hl .val { fill: var(--amber-ink); font-weight: 700; } .chart .hl .stem { stroke: var(--amber); stroke-width: 2.5; } .chart .hl .dot { fill: var(--amber); }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; min-width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink); }
+th { text-align: left; padding: 10px 12px; font: 600 11.5px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .03em; border-bottom: 2px dashed var(--stroke); vertical-align: bottom; }
+td { padding: 9px 12px; border-bottom: 1px dashed var(--chip-line); font: 13px var(--mono); }
+td:first-child { font: 14px var(--sans); }
 td:not(:first-child), th:not(:first-child) { text-align: right; }
-tr.hl td { background: var(--mark); font-weight: 700; }
+tr:last-child td { border-bottom: 0; }
+tr.hl td { background: color-mix(in srgb, var(--marker) 70%, transparent); color: var(--amber-ink); font-weight: 600; }
+tr.hl td:first-child::before { content: "✓ "; }
 
 /* limitations, glossary */
-.warns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; }
-.warn { padding: 14px 16px 16px; min-width: 0; }
-.warn:nth-child(odd) { transform: rotate(.7deg); } .warn:nth-child(even) { transform: rotate(-.6deg); }
-dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 20px; }
-dl .card { padding: 14px 16px 16px; min-width: 0; }
-dt { font-weight: 700; font-size: 1.2rem; }
-dd { margin: 2px 0 0; font-size: 16px; }
+.lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 20px; }
+.lim { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; min-height: 140px; min-width: 0; }
+.lim:nth-child(odd) { transform: rotate(-.4deg); } .lim:nth-child(even) { transform: rotate(.5deg); }
+.lim.own { border-style: dashed; }
+.lim-tag { font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--hc); }
+.lim p { margin: 0; font: 15px/1.5 var(--sans); }
+.lim-foot { margin-top: auto; font: 11.5px var(--mono); color: var(--faint); }
+.ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; margin: 0; }
+.gl { padding: 14px 16px; min-width: 0; }
+.gl dt { font: 700 14.5px var(--mono); color: var(--hc); }
+.gl dd { margin: 6px 0 0; font: 14px/1.5 var(--sans); }
 
-.errors { border: 3px solid var(--red); color: var(--red); padding: 14px 18px; font-family: system-ui, sans-serif; }
+.errors { border: 3px solid var(--red); color: var(--red); padding: 14px 18px; font-family: var(--sans); margin-bottom: 24px; }
 .errors ul { margin: 6px 0 0; padding-left: 1.2em; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 860px) {
+  .pgrid { grid-template-columns: minmax(0, 1fr); }
+  .ph-act, .s-ref { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 
 <main id="app"></main>
 
 <script type="application/json" id="paper">__PAPER_JSON__</script>
-<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script>/*__DOODLES__*/</script>
 <script>
@@ -178,8 +222,11 @@ dd { margin: 2px 0 0; font-size: 16px; }
 
   const h = (tag, attrs, ...kids) => {
     const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
-    for (const c of kids.flat()) if (c != null) el.append(c);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (typeof v === "function") el.addEventListener(k.replace(/^on/, ""), v); else el.setAttribute(k, v);
+    }
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c);
     return el;
   };
   const NS = "http://www.w3.org/2000/svg";
@@ -189,23 +236,22 @@ dd { margin: 2px 0 0; font-size: 16px; }
     if (text != null) el.textContent = text;
     return el;
   };
-  const PALETTE = ["blue", "violet", "green", "yellow", "cyan", "red"];
+  const pad = i => String(i + 1).padStart(2, "0");
+  const toast = msg => { if (window.psToast) return window.psToast(msg); // inside the library the frame is page-tall: the library shows it
+    document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast", role: "status" }, msg); document.body.append(t); setTimeout(() => t.remove(), 2000); };
+  const copy = (text, done) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+    .then(() => toast(done), () => toast("Couldn't copy here"));
 
-  function mathEl(tex) {
-    const div = h("div", { class: "eq sk", "data-shape": "frame" });
+  function mathEl(tex, label) {
+    const r = h("div", {}), code = h("code", { hidden: "" }, tex);
     if (window.katex) {
-      div.innerHTML = katex.renderToString(tex, { output: "mathml", displayMode: true, throwOnError: false });
+      r.innerHTML = katex.renderToString(tex, { output: "mathml", displayMode: true, throwOnError: false });
       // parse errors and unknown macros (a paper's own \R) render partially: show the source instead
-      if (div.querySelector(".katex-error, [mathcolor]") || !div.querySelector("math")) div.replaceChildren(h("code", {}, tex));
-    } else div.append(h("code", {}, tex));
-    return div;
-  }
-
-  // colors: one per node, or a single color for every node
-  function flow(steps, big, colors) {
-    return h("div", { class: "flow sk" + (big ? " big" : "") }, steps.map((st, i) =>
-      h("div", { class: "node", "data-fill": Array.isArray(colors) ? colors[i % colors.length] : colors },
-        h("b", {}, st.label), st.text ? h("span", {}, st.text) : null)));
+      if (r.querySelector(".katex-error, [mathcolor]") || !r.querySelector("math")) r.replaceChildren(h("code", {}, tex));
+    } else r.append(h("code", {}, tex));
+    const btn = h("button", { type: "button", class: "tex", "aria-pressed": "false", title: "Show the LaTeX source" }, "TeX");
+    btn.addEventListener("click", () => { const on = btn.getAttribute("aria-pressed") !== "true"; btn.setAttribute("aria-pressed", String(on)); r.hidden = on; code.hidden = !on; });
+    return h("div", { class: "eq" }, label ? h("div", { class: "eq-l" }, label) : null, r, code, btn);
   }
 
   // Numbers like "28.4", "≈ 3.5", "41.8%" parse; "2.3·10¹⁹" or "—" do not.
@@ -213,26 +259,28 @@ dd { margin: 2px 0 0; font-size: 16px; }
   const blank = c => /^\s*[—–-]?\s*$/.test(String(c ?? ""));
   const niceStep = range => { const raw = range / 5, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; };
 
-  // Dot plot of one numeric column: text is laid out here, the sketchy marks are drawn by draw().
-  function dotPlot(r, j) {
-    const pts = r.rows.map((row, i) => ({ label: String(row[0] ?? ""), v: num(row[j]), raw: String(row[j]).trim(), hl: i === r.highlight })).filter(p => p.v !== null);
+  // Dot plot of one numeric column of the results table (only values the table holds).
+  function dotPlot(r, j, color) {
+    const label = row => r.columns.length > 2 && r.rows.some(x => x[0] === row[0] && x !== row) && row[1] != null ? `${row[0]} · ${row[1]}` : String(row[0] ?? "");
+    const pts = r.rows.map((row, i) => ({ label: label(row), v: num(row[j]), raw: String(row[j]).trim(), hl: i === r.highlight })).filter(p => p.v !== null);
     let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
-    const pad = (hi - lo || Math.abs(hi) || 1) * 0.08; lo -= pad; hi += pad;
+    const padv = (hi - lo || Math.abs(hi) || 1) * 0.08; lo -= padv; hi += padv;
     const step = niceStep(hi - lo); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
-    const L = 220, R = 610, row = 34, top = 16, base = top + pts.length * row, H = base + 36;
+    const L = 230, R = 610, row = 30, top = 12, base = top + pts.length * row, H = base + 32;
     const x = v => L + (v - lo) / (hi - lo) * (R - L);
     const svg = s("svg", { viewBox: `0 0 680 ${H}`, role: "img", "aria-label": `${r.columns[j]}: ` + pts.map(p => `${p.label} ${p.raw}`).join(", ") });
-    const ticks = [];
-    for (let t = lo; t <= hi + step / 2; t += step) { ticks.push(x(t)); svg.append(s("text", { class: "tick", x: x(t), y: base + 24, "text-anchor": "middle" }, String(+t.toFixed(6)))); }
-    const marks = pts.map((p, i) => {
+    svg.append(s("line", { class: "axis", x1: L, y1: base, x2: R + 10, y2: base }));
+    for (let t = lo; t <= hi + step / 2; t += step) {
+      svg.append(s("line", { class: "axis", x1: x(t), y1: base - 3, x2: x(t), y2: base + 4 }), s("text", { class: "tick", x: x(t), y: base + 20, "text-anchor": "middle" }, String(+t.toFixed(6))));
+    }
+    pts.forEach((p, i) => {
       const y = top + i * row + row / 2, g = s("g", p.hl ? { class: "hl" } : {});
-      g.append(s("text", { class: "lab", x: L - 14, y: y + 5, "text-anchor": "end" }, p.label.length > 28 ? p.label.slice(0, 27) + "…" : p.label),
-        s("text", { class: "val", x: x(p.v) + 16, y: y + 5 }, p.raw));
+      g.append(s("line", { class: "stem", x1: L, y1: y, x2: x(p.v), y2: y }), s("circle", { class: "dot", cx: x(p.v), cy: y, r: p.hl ? 7 : 5 }),
+        s("text", { class: "lab", x: L - 12, y: y + 5, "text-anchor": "end" }, p.label.length > 26 ? p.label.slice(0, 25) + "…" : p.label),
+        s("text", { class: "val", x: x(p.v) + 14, y: y + 5 }, p.raw));
       svg.append(g);
-      return { y, x: x(p.v), hl: p.hl };
     });
-    svg.dataset.plot = JSON.stringify({ L, R, top, base, ticks, marks });
-    return h("figure", { class: "chart" }, h("h3", {}, r.columns[j]), svg);
+    return h("figure", { class: "chart c-" + color }, h("h3", {}, r.columns[j]), svg);
   }
 
   let data, errors;
@@ -247,34 +295,98 @@ dd { margin: 2px 0 0; font-size: 16px; }
   if (errors.length) { showErrors(errors); if (!data) return; }
   const d = data;
 
+  // Glossary terms inside running text get a marker ("induction heads" matches the term "Induction head").
+  const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function marked(text, limit = Infinity) {
+    text = String(text || "");
+    const names = (Array.isArray(d.glossary) ? d.glossary : []).map(g => String(g?.term || "").replace(/\s*\(.*?\)\s*/g, "").trim())
+      .filter(t => t.length > 2 && !t.includes("/"));
+    if (!names.length) return [text];
+    const re = new RegExp("\\b(" + names.map(escRe).join("|") + ")(s|es)?\\b", "gi");
+    const out = [], seen = new Set(); let last = 0, m, n = 0;
+    while (n < limit && (m = re.exec(text))) {
+      const key = m[1].toLowerCase(); if (seen.has(key)) continue;
+      seen.add(key); n++;
+      out.push(text.slice(last, m.index), h("mark", { class: "term" }, m[0])); last = m.index + m[0].length;
+    }
+    out.push(text.slice(last));
+    return out;
+  }
+
   try {
+    const url = typeof d.url === "string" && /^https?:\/\//.test(d.url) ? d.url : null;
+    const arxiv = url && /arxiv\.org\/(?:abs|pdf)\/([^?#]+?)(?:\.pdf)?$/.exec(url)?.[1];
+    const venue = String(d.venue || "").split(" · ").map(v => v.trim()).filter(Boolean);
+    const venueRest = arxiv ? venue.filter(v => !/^arXiv\b/i.test(v)) : venue;
+    const cats = Array.isArray(d.categories) ? d.categories : [];
+    const authors = Array.isArray(d.authors) ? d.authors : [];
+    const bibtex = () => {
+      const first = (authors[0] || "anon").split(" ").pop().toLowerCase().normalize("NFD").replace(/[^a-z]/g, "") || "anon";
+      const yy = /^\d{4}\./.test(arxiv) ? "20" + arxiv.slice(0, 2) : "";
+      const word = String(d.title || "").toLowerCase().match(/[a-z]{4,}/)?.[0] || "paper";
+      return `@misc{${first}${yy}${word},\n  title = {${d.title}},\n  author = {${authors.join(" and ")}},\n` + (yy ? `  year = {${yy}},\n` : "")
+        + `  eprint = {${arxiv.replace(/v\d+$/, "")}},\n  archivePrefix = {arXiv},\n` + (cats[0] ? `  primaryClass = {${cats[0]}},\n` : "") + `  url = {${url}}\n}`;
+    };
+    const pageLink = () => { try { return window.top.location.href; } catch (e) { return location.href; } };
+
+    // sections in reading order; each gets a § number and a jump-to link
+    const n = d.bigPicture?.length || 0;
+    const parts = [d.scoreboard?.length ? { id: "scoreboard", t: "Scoreboard" } : null, n ? { id: "big-picture", t: "Big Picture" } : null,
+      ...(d.panels || []).map((p, i) => ({ id: "panel-" + (i + 1), t: p.title })),
+      d.results?.rows?.length ? { id: "key-numbers", t: "Key Numbers" } : null, d.limitations?.length ? { id: "limitations", t: "Limitations" } : null,
+      d.glossary?.length ? { id: "glossary", t: "Glossary" } : null].filter(Boolean);
+    const numOf = Object.fromEntries(parts.map((p, i) => [p.id, "§ " + pad(i)]));
+    const go = id => e => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+    const head = (id, title, sub, ref) => h("div", { class: "s-head", id },
+      h("span", { class: "s-num" }, numOf[id]), h("h2", {}, title), sub ? h("span", { class: "s-sub" }, sub) : null, ref ? h("span", { class: "s-ref" }, ref) : null);
+
+    const middle = n > 2 ? d.bigPicture.slice(1, n - 1) : [];
     app.append(h("header", {},
-      h("div", { class: "hero-art", "aria-hidden": "true" }),
-      h("h1", {}, h("span", {}, d.title || "Untitled paper")),
-      h("p", { class: "byline" }, [d.authors?.join(", "), d.venue].filter(Boolean).join(". "),
-        typeof d.url === "string" && /^https?:\/\//.test(d.url) ? [" ", h("a", { href: d.url, target: "_blank", rel: "noopener" }, "Read the paper")] : null),
-      h("p", { class: "tldr sk", "data-shape": "note" }, d.tldr || "")));
+      h("div", { class: "ph-row" },
+        arxiv ? h("span", { class: "ph-id" }, "arXiv:" + arxiv + (cats[0] ? " [" + cats[0] + "]" : "")) : null,
+        venueRest.map(v => h("span", { class: "ph-venue" }, v)),
+        h("span", { class: "ph-act" },
+          url ? h("a", { class: "tool", href: arxiv ? "https://arxiv.org/pdf/" + arxiv : url, target: "_blank", rel: "noopener" }, arxiv ? "Read PDF ↗" : "Read the paper ↗") : null,
+          arxiv ? h("button", { type: "button", class: "tool", onclick: () => copy(bibtex(), "BibTeX copied") }, "BibTeX") : null,
+          h("button", { type: "button", class: "tool", onclick: () => copy(pageLink(), "Link copied") }, "Share"))),
+      h("h1", {}, marked(d.title || "Untitled paper", 1)),
+      authors.length ? h("p", { class: "ph-auth" }, authors.length === 2 ? authors.join(" & ") : authors.join(", ")) : null),
+      h("section", { class: "take10", "aria-label": "TL;DR" },
+        h("span", { class: "take10-tab" }, "The 10-second takeaway"),
+        h("p", { class: "take10-body" }, marked(d.tldr)),
+        middle.length ? h("div", { class: "take10-grid" }, middle.map(st => h("div", {}, h("span", { class: "k" }, st.label + ": "), h("b", {}, st.text || "")))) : null),
+      parts.length > 1 ? h("nav", { class: "jump", "aria-label": "Jump to section" }, h("span", { class: "jump-l" }, "Jump to:"),
+        parts.map((p, i) => h("a", { href: "#" + p.id, onclick: go(p.id) }, pad(i) + ". " + p.t))) : null);
 
-    if (d.scoreboard?.length) app.append(h("section", { "aria-label": "Scoreboard" }, h("h2", {}, "The scoreboard"),
-      h("div", { class: "board" }, d.scoreboard.map((sc, i) => h("div", { class: "score sk", "data-fill": PALETTE[(i + 2) % PALETTE.length] },
-        h("b", {}, sc.value), h("span", { class: "lab" }, sc.label), sc.note ? h("span", { class: "vs" }, sc.note) : null)))));
-
-    if (d.bigPicture?.length) {
-      const n = d.bigPicture.length, mid = ["yellow", "blue", "violet", "cyan"];
-      const colors = d.bigPicture.map((_, i) => i === 0 ? "red" : i === n - 1 ? "green" : mid[(i - 1) % mid.length]);
-      app.append(h("section", {}, h("h2", {}, "The big picture"), flow(d.bigPicture, true, colors)));
+    if (d.scoreboard?.length) {
+      const srcOf = note => /\s*\(([^()]*(?:Table|Fig|§|Eq|Sec|App)[^()]*)\)\s*$/.exec(note || "");
+      const refs = [...new Set(d.scoreboard.map(sc => srcOf(sc.note)?.[1]).filter(Boolean))].join(", ");
+      const SB = ["red", "emerald", "cyan", "amber", "violet", "blue"];
+      app.append(head("scoreboard", "The Scoreboard", "Headline numbers to remember", refs),
+        h("div", { class: "sbgrid" }, d.scoreboard.map((sc, i) => {
+          const m = srcOf(sc.note), foot = m ? sc.note.slice(0, m.index) : sc.note;
+          return h("div", { class: "sb hatch r" + (1 + i % 2) + " c-" + SB[i % SB.length] },
+            h("div", { class: "sb-tag" }, m ? m[1] : "Headline"), h("b", { class: "sb-val" }, sc.value),
+            h("p", { class: "sb-lab" }, sc.label), foot ? h("div", { class: "sb-foot" }, foot) : null);
+        })));
     }
 
-    if (d.panels?.length) app.append(h("section", {}, h("h2", {}, "How it works"),
-      h("div", { class: "frames" }, d.panels.map((p, i) => {
-        const color = PALETTE[i % PALETTE.length];
-        const main = [p.flow?.length ? flow(p.flow, false, color) : null, ...(p.equations || []).map(mathEl)].filter(Boolean);
-        return h("article", { class: "panel sk" + (main.length ? "" : " solo"), "data-shape": "frame" },
-          h("div", { class: "p-label" }, h("h3", {}, `${i + 1}. ${p.title}`), h("span", { class: "ref" }, p.ref || "")),
-          h("div", { class: "p-body" },
-            main.length ? h("div", { class: "p-main" }, main) : null,
-            h("div", { class: "stickies" }, (p.notes || []).map(t => h("div", { class: "sticky sk", "data-shape": "note" }, t)))));
-      }))));
+    if (n) app.append(head("big-picture", "The Big Picture", d.bigPicture.map(st => st.label).join(" → "), n + "-step path"),
+      h("div", { class: "bpgrid" }, d.bigPicture.map((st, i) => {
+        const c = i === 0 ? "red" : i === n - 1 ? "emerald" : ["amber", "blue", "violet", "cyan"][(i - 1) % 4];
+        return h("div", { class: "bp hatch r" + (1 + i % 2) + " c-" + c + (i === n - 1 ? " last" : "") },
+          h("span", { class: "bp-badge" }, pad(i) + " · " + st.label), st.text ? h("p", {}, st.text) : null);
+      })));
+
+    if (d.panels?.length) app.append(h("div", { class: "pgrid" }, d.panels.map((p, i) => {
+      const id = "panel-" + (i + 1), c = ["cyan", "violet", "emerald", "amber"][i % 4];
+      return h("section", { class: "pframe hatch r" + (1 + i % 2) + " c-" + c, id },
+        h("header", { class: "p-head" }, h("span", { class: "s-num" }, numOf[id]), h("h3", {}, p.title), p.ref ? h("span", { class: "s-ref" }, p.ref) : null),
+        p.flow?.length ? h("div", { class: "steps" }, p.flow.map((f, k) => [k ? h("div", { class: "down", "aria-hidden": "true" }, "↓") : null,
+          h("div", { class: "step" + (k === p.flow.length - 1 ? " last" : "") }, h("b", {}, f.label), f.text ? h("span", {}, f.text) : null)])) : null,
+        p.notes?.length ? h("div", { class: "take" }, h("div", { class: "take-h" }, "ⓘ Key takeaways"), h("ul", {}, p.notes.map(t => h("li", {}, t)))) : null,
+        p.equations?.length ? h("div", { class: "eqs" }, p.equations.map(e => mathEl(e, "Equation" + (p.ref ? " · " + p.ref : "")))) : null);
+    })));
 
     if (d.results?.rows?.length) {
       const r = d.results;
@@ -282,152 +394,31 @@ dd { margin: 2px 0 0; font-size: 16px; }
       const cols = r.rows.length <= 14 ? r.columns.map((_, j) => j).filter(j => j > 0
         && r.rows.filter(row => num(row[j]) !== null).length >= 2
         && r.rows.every(row => num(row[j]) !== null || blank(row[j]))).slice(0, 2) : [];
-      app.append(h("section", {}, h("h2", {}, "Key numbers"),
-        h("p", { class: "r-cap" }, r.caption || "", " ", h("span", { class: "ref" }, r.ref || "")),
-        cols.length ? h("div", { class: "charts" }, cols.map(j => dotPlot(r, j))) : null,
-        h("div", { class: "tablewrap sk", "data-shape": "frame" }, h("table", {},
-          h("thead", {}, h("tr", {}, r.columns.map(c => h("th", { scope: "col" }, c)))),
-          h("tbody", {}, r.rows.map((row, i) => h("tr", i === r.highlight ? { class: "hl" } : {}, row.map(c => h("td", {}, c)))))))));
+      app.append(head("key-numbers", "Key Numbers", null, r.ref || null),
+        h("section", { class: "res hatch r1 c-amber" }, r.caption ? h("p", { class: "res-cap" }, r.caption) : null,
+          cols.length ? h("div", { class: "charts" }, cols.map((j, k) => dotPlot(r, j, ["amber", "cyan"][k]))) : null,
+          h("div", { class: "tbl" }, h("table", {},
+            h("thead", {}, h("tr", {}, r.columns.map(c => h("th", { scope: "col" }, c)))),
+            h("tbody", {}, r.rows.map((row, i) => h("tr", i === r.highlight ? { class: "hl" } : {}, row.map(c => h("td", {}, c)))))))));
     }
 
-    if (d.limitations?.length) app.append(h("section", {}, h("h2", {}, "Limitations"),
-      h("div", { class: "warns" }, d.limitations.map(x => h("div", { class: "warn sk", "data-shape": "warn" }, x)))));
+    if (d.limitations?.length) {
+      let k = 0;
+      app.append(head("limitations", "Limitations & Caveats", "What the paper admits, and what's missing", null),
+        h("div", { class: "lgrid" }, d.limitations.map((t, i) => {
+          const own = /\(not stated in the paper\)/i.test(t), body = t.replace(/\s*\(not stated in the paper\)\s*/i, " ").trim();
+          return h("div", { class: "lim hatch r" + (1 + i % 2) + " c-" + (own ? "blue" : ["red", "amber", "violet"][k % 3]) + (own ? " own" : "") },
+            h("div", { class: "lim-tag" }, own ? "✎ Our note" : "⚠ Limitation " + (++k)), h("p", {}, body),
+            own ? h("div", { class: "lim-foot" }, "not stated in the paper") : null);
+        })));
+    }
 
-    if (d.glossary?.length) app.append(h("section", {}, h("h2", {}, "Glossary"),
-      h("dl", {}, d.glossary.map(g => h("div", { class: "card sk", "data-shape": "frame" }, h("dt", {}, g.term), h("dd", {}, g.def))))));
+    if (d.glossary?.length) app.append(head("glossary", "Glossary & Term Field Guide", d.glossary.length + " terms", null),
+      h("dl", { class: "ggrid" }, d.glossary.map((g, i) => h("div", { class: "gl hatch r" + (1 + i % 2) + " c-" + ["amber", "blue", "emerald", "violet", "cyan", "red"][i % 6] },
+        h("dt", {}, g.term), h("dd", {}, g.def)))));
   } catch (err) {
     // a wrongly typed field must never leave a blank page
     showErrors(["the page could not draw this paper: " + err.message]);
   }
-
-  // ---- sketch layer ----
-  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  function layer(el) {
-    let svg = el.querySelector(":scope > svg.ink");
-    if (!svg) { svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "ink"); svg.setAttribute("aria-hidden", "true"); el.prepend(svg); }
-    svg.replaceChildren();
-    return svg;
-  }
-  // hatched fill as a faint layer under a full-strength outline, so text on top stays readable
-  function filledRect(rc, svg, x, y, w, hgt, o, fill) {
-    const g = s("g", { opacity: "0.45" });
-    g.append(rc.rectangle(x, y, w, hgt, { ...o, ...fill, stroke: "none" }));
-    svg.append(g, rc.rectangle(x, y, w, hgt, o));
-  }
-  const DOODLES = makeDoodles(s); // doodles.js, inlined by build.mjs
-  // seeded random so each paper gets its own, stable arrangement
-  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const hash = str => [...str].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261);
-  const COLS = ["blue", "violet", "green", "yellow", "cyan", "red"];
-
-  function doodle(parent, name, x, y, S, deg, color, opacity, seed) {
-    const svg = s("svg", { width: S, height: S, style: `left:${x}px;top:${y}px;transform:rotate(${deg}deg);opacity:${opacity}` });
-    const rc = rough.svg(svg), g = s("g");
-    (DOODLES[name] || DOODLES.network)(rc, g, S, { stroke: color, strokeWidth: 1.6, roughness: 1.3, bowing: 1.2, seed, bg: css("--canvas") });
-    svg.append(g); parent.append(svg);
-  }
-
-  function drawBackground() {
-    let bg = document.getElementById("bg");
-    if (!bg) { bg = h("div", { id: "bg", "aria-hidden": "true" }); document.body.prepend(bg); }
-    bg.replaceChildren();
-    const motifs = (Array.isArray(d.motifs) && d.motifs.length ? d.motifs : ["network", "chart", "sigma"]).filter(m => DOODLES[m]);
-    const rand = rng(hash(d.title || "paper")), W = document.documentElement.clientWidth;
-    const hero = document.querySelector(".hero-art");
-    if (hero && hero.offsetWidth) { // a cluster of the first motifs beside the title
-      hero.replaceChildren();
-      [[150, 10, 0, 130], [60, 120, 1, 105], [215, 140, 2, 95]].forEach(([x, y, i, S], k) =>
-        doodle(hero, motifs[i % motifs.length], x, y, S, (rand() - .5) * 16, css("--" + COLS[(k + 1) % COLS.length]), .85, 900 + k));
-    }
-    // rule: doodles never sit under content
-    const H = app.offsetTop + app.offsetHeight;
-    bg.style.height = H + "px";
-    // every section heading: a small doodle in the empty space at the right end of its line, at any width
-    const right = app.getBoundingClientRect().right + scrollX - parseFloat(getComputedStyle(app).paddingRight);
-    const hs = W < 760 ? 48 : 72;
-    document.querySelectorAll("main h2").forEach((h2, k) => {
-      const r = h2.getBoundingClientRect();
-      doodle(bg, motifs[(k + 3) % motifs.length], right - hs - 4, r.top + scrollY + r.height / 2 - hs / 2, hs, (rand() - .5) * 14,
-        css("--" + COLS[(k + 2) % COLS.length]), .8, 500 + k);
-    });
-    // page margins, only where there is room for them
-    const margin = (W - Math.min(1240, W)) / 2;
-    if (margin < 150) return;
-    const S = Math.min(140, margin - 30);
-    let i = 0;
-    for (let y = 420; y < H - S; y += 330 + rand() * 120, i++) {
-      const x = (i % 2 ? W - margin / 2 : margin / 2) - S / 2 + (rand() - .5) * 30;
-      doodle(bg, motifs[i % motifs.length], x, y, S, (rand() - .5) * 24, css("--" + COLS[i % COLS.length]), .42, 100 + i);
-    }
-  }
-
-  function arrow(rc, g, x1, y1, x2, y2, o) {
-    g.append(rc.line(x1, y1, x2, y2, o));
-    const a = Math.atan2(y2 - y1, x2 - x1), L = 13;
-    for (const t of [-0.45, 0.45]) g.append(rc.line(x2, y2, x2 - L * Math.cos(a + t), y2 - L * Math.sin(a + t), o));
-  }
-
-  function draw() {
-    if (!window.rough) return; // shortcut: without rough.js the page stays readable, just unsketched
-    const ink = css("--ink"), base = { stroke: ink, roughness: 1.2, bowing: 1.2 };
-    drawBackground();
-    const hachure = c => ({ fill: css("--" + c), fillStyle: "hachure", hachureGap: 7, hachureAngle: -41, fillWeight: 1.1 });
-    let seed = 1;
-
-    // switch flow layouts first so every measurement below sees the final layout
-    const flows = [...document.querySelectorAll(".flow.sk")];
-    flows.forEach(f => {
-      const n = f.querySelectorAll(":scope > .node").length, gap = 60; // gap matches .flow { gap }
-      f.classList.remove("vertical");
-      const tooNarrow = (f.clientWidth - gap * (n - 1)) / n < (f.classList.contains("big") ? 180 : 150);
-      const overflows = !tooNarrow && [...f.querySelectorAll(":scope > .node")].some(nd => nd.scrollWidth > nd.clientWidth + 1);
-      f.classList.toggle("vertical", tooNarrow || overflows);
-    });
-
-    document.querySelectorAll(".sk:not(.flow)").forEach(el => {
-      const svg = layer(el), rc = rough.svg(svg), w = el.clientWidth, hgt = el.clientHeight, shape = el.dataset.shape;
-      let o = { ...base, strokeWidth: 1.5, seed: seed++ };
-      if (shape === "note") o = { ...o, fill: css("--note"), fillStyle: "solid", stroke: css("--yellow"), strokeWidth: 1.2 };
-      else if (shape === "warn") o = { ...o, fill: css("--warn"), fillStyle: "solid", stroke: css("--red"), strokeWidth: 1.4 };
-      else if (shape === "frame" && el.classList.contains("eq")) o = { ...o, strokeLineDash: [6, 6], strokeWidth: 1.2 };
-      if (el.dataset.fill) filledRect(rc, svg, 2, 2, w - 4, hgt - 4, { ...o, strokeWidth: 2 }, hachure(el.dataset.fill));
-      else svg.append(rc.rectangle(2, 2, w - 4, hgt - 4, o));
-    });
-
-    flows.forEach(f => {
-      const nodes = [...f.querySelectorAll(":scope > .node")], big = f.classList.contains("big"), vertical = f.classList.contains("vertical");
-      const svg = layer(f), rc = rough.svg(svg);
-      const box = n => ({ x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight });
-      nodes.forEach((n, i) => {
-        const b = box(n);
-        filledRect(rc, svg, b.x, b.y, b.w, b.h, { ...base, strokeWidth: big ? 2.2 : 1.6, seed: seed++ }, hachure(n.dataset.fill));
-        if (i === 0) return;
-        const a = box(nodes[i - 1]), o = { ...base, strokeWidth: big ? 2.6 : 2, seed: seed++ };
-        if (vertical) arrow(rc, svg, a.x + a.w / 2, a.y + a.h + 6, b.x + b.w / 2, b.y - 6, o);
-        else arrow(rc, svg, a.x + a.w + 8, a.y + a.h / 2, b.x - 8, b.y + b.h / 2, o);
-      });
-    });
-
-    document.querySelectorAll(".chart svg[data-plot]").forEach(svg => {
-      const p = JSON.parse(svg.dataset.plot), rc = rough.svg(svg);
-      svg.querySelector(":scope > g.marks")?.remove();
-      const g = s("g", { class: "marks" }); svg.prepend(g);
-      g.append(rc.line(p.L, p.base, p.R + 10, p.base, { ...base, strokeWidth: 1.6, seed: seed++ }));
-      p.ticks.forEach(tx => g.append(rc.line(tx, p.base - 4, tx, p.base + 5, { ...base, strokeWidth: 1.2, seed: seed++ })));
-      p.marks.forEach(m => {
-        const col = m.hl ? css("--red") : css("--muted");
-        g.append(rc.line(p.L, m.y, m.x, m.y, { ...base, stroke: col, strokeWidth: m.hl ? 2.6 : 1.6, seed: seed++ }));
-        g.append(rc.circle(m.x, m.y, m.hl ? 20 : 14, { ...base, stroke: col, fill: m.hl ? css("--red") : css("--muted"), fillStyle: m.hl ? "solid" : "hachure", hachureGap: 3, strokeWidth: 1.6, seed: seed++ }));
-      });
-    });
-  }
-
-  let raf = 0;
-  const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
-  new ResizeObserver(redraw).observe(app); // window resizes, late fonts, layout switches
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
-  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  (document.fonts ? document.fonts.ready : Promise.resolve()).then(redraw);
-  redraw();
 })();
 </script>
