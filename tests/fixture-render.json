@@ -1,0 +1,12 @@
+{
+  "title": "Render Edge Cases",
+  "authors": ["A. Person"],
+  "url": "javascript:alert(1)",
+  "tldr": "Six stages, a custom macro and an unsafe link.",
+  "bigPicture": [
+    {"label": "Convolutional", "text": "one"}, {"label": "Transformation", "text": "two"},
+    {"label": "Regularisation", "text": "three"}, {"label": "Normalisation", "text": "four"},
+    {"label": "Initialisation", "text": "five"}, {"label": "Generalisation", "text": "six"}
+  ],
+  "panels": [{"title": "Macros", "ref": "§1", "notes": ["Paper-defined macro below"], "equations": ["\\E[x] = \\R^n"]}]
+}

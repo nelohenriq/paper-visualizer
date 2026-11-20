@@ -1,0 +1,16 @@
+{
+  "title": "Bad Types Paper",
+  "authors": "A. Person, B. Person",
+  "url": "javascript:alert(1)",
+  "tldr": "Wrong types everywhere.",
+  "scoreboard": [{"value": 28.4, "label": "a number, not a string"}],
+  "bigPicture": [{"label": "A", "text": "a"}, {"label": "B", "text": "b"}, {"label": "C", "text": "c"}],
+  "panels": [
+    {"title": "P1", "ref": "§1", "notes": ["ok"], "equations": "\\frac{a}{b}"},
+    {"title": "P2", "ref": "§2", "notes": "not an array"},
+    {"title": "P3", "ref": "§3", "notes": ["x"]}, {"title": "P4", "ref": "§4", "notes": ["x"]},
+    {"title": "P5", "ref": "§5", "notes": ["x"]}, {"title": "P6", "ref": "§6", "notes": ["x"]},
+    {"title": "P7", "ref": "§7", "notes": ["x"]}, {"title": "P8", "ref": "§8", "notes": ["x"]},
+    {"title": "P9", "ref": "§9", "notes": ["x"]}
+  ]
+}

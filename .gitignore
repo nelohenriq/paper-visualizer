@@ -1,0 +1,11 @@
+# Python environment for the Docling parser (recreate per SKILL.md)
+.venv/
+__pycache__/
+
+# Test build output
+tests/out/
+
+node_modules/
+
+# Local tool config
+.claude/

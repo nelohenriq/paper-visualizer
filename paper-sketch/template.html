@@ -1,0 +1,365 @@
+<title>__PAPER_TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&display=swap">
+<style>
+/* Layout: an Excalidraw-style whiteboard. Scoreboard of headline numbers first, then the argument as big filled boxes
+   with arrows, then one drawn frame per component (diagram + equations left, sticky notes right). Every JSON field shows. */
+:root {
+  --canvas: #ffffff;
+  --ink: #1e1e1e;        /* strokes and text */
+  --muted: #5c5f66;
+  --red: #e03131; --green: #2f9e44; --blue: #1971c2; --yellow: #f08c00; --violet: #6741d9; --cyan: #0c8599;  /* hachure fills */
+  --note: #fff3bf;       /* sticky note */
+  --warn: #ffe3e3;       /* limitation sticky */
+  --mark: #ffec99;       /* highlighter */
+  --well: #f1f3f5;       /* equation well */
+  --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --canvas: #121212; --ink: #e3e3e8; --muted: #a2a6b0; --red: #ff6b6b; --green: #69db7c; --blue: #74c0fc;
+    --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --canvas: #121212; --ink: #e3e3e8; --muted: #a2a6b0; --red: #ff6b6b; --green: #69db7c; --blue: #74c0fc;
+  --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { background: var(--canvas); color: var(--ink); font: 17px/1.45 var(--hand); }
+main { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding-block: 36px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+section, header, .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
+h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.08; text-wrap: balance; }
+h2 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
+a { color: var(--blue); }
+a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.ref { font-size: 15px; color: var(--muted); }
+
+/* sketch layer: an svg under each .sk element, redrawn by script */
+.sk { position: relative; isolation: isolate; }
+/* z-index -1 inside the isolated .sk: drawings sit under the element's own text, including bare text nodes */
+.sk > svg.ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: -1; }
+
+/* header */
+header { gap: 18px; }
+h1 { font-size: clamp(2.4rem, 7vw, 5.2rem); max-width: 18ch; }
+h1 span { background: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 92%, transparent 92%); }
+.byline { margin: 0; color: var(--muted); }
+.tldr { max-width: 62ch; padding: 18px 22px 20px; font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.4; transform: rotate(-.6deg); }
+
+/* scoreboard */
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 22px; }
+.score { padding: 18px 18px 20px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.score:nth-child(odd) { transform: rotate(-.8deg); } .score:nth-child(even) { transform: rotate(.7deg); }
+.score b { font-size: clamp(2.6rem, 5.4vw, 3.8rem); line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.score .lab { font-size: 18px; font-weight: 700; line-height: 1.2; }
+.score .vs { font-size: 15px; color: var(--muted); line-height: 1.3; margin-top: 4px; }
+
+/* flows: boxes + rough arrows; horizontal when they fit, stacked otherwise (switched by script) */
+.flow { display: flex; gap: 60px; align-items: stretch; }
+.flow.vertical { flex-direction: column; gap: 46px; }
+.node { flex: 1 1 0; min-width: 0; padding: 14px 16px 16px; display: grid; gap: 4px; align-content: start; }
+.node b { font-size: 1.3rem; line-height: 1.15; }
+.node span { font-size: 15.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.big .node { padding: 20px 20px 22px; }
+.big .node b { font-size: clamp(1.5rem, 2.4vw, 2rem); }
+.big .node span { font-size: 17px; }
+
+/* component frames */
+.frames { display: grid; grid-template-columns: minmax(0, 1fr); gap: 54px; }
+.panel { padding: 30px 26px 28px; gap: 22px; }
+.p-label { position: absolute; top: -17px; left: 18px; background: var(--canvas); padding: 0 10px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; max-width: calc(100% - 36px); }
+.p-label h3 { font-size: clamp(1.35rem, 2.6vw, 1.75rem); }
+.p-body { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 26px 32px; align-items: start; }
+.panel.solo .p-body { grid-template-columns: minmax(0, 1fr); }
+.p-main { display: grid; gap: 22px; min-width: 0; }
+.stickies { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 14px; min-width: 0; }
+.sticky { padding: 12px 14px 14px; font-size: 15.5px; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
+.sticky:nth-child(3n+1) { transform: rotate(-1deg); } .sticky:nth-child(3n+2) { transform: rotate(.8deg); } .sticky:nth-child(3n) { transform: rotate(-.3deg); }
+.eq { padding: 14px 18px; overflow-x: auto; font-size: 1.15rem; background: var(--well); }
+.eq math { display: block; }
+.eq code { font: 14px ui-monospace, Consolas, monospace; color: var(--muted); white-space: pre-wrap; }
+@media (max-width: 860px) { .p-body { grid-template-columns: minmax(0, 1fr); } }
+
+/* results */
+.r-cap { margin: 0; max-width: 72ch; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); gap: 30px 44px; }
+.chart { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.chart h3 { font-size: 1.4rem; }
+.chart svg { width: 100%; max-width: 680px; height: auto; display: block; overflow: visible; font-family: var(--hand); }
+.chart .lab { fill: var(--ink); font-size: 16px; }
+.chart .val { fill: var(--muted); font-size: 16px; }
+.chart .tick { fill: var(--muted); font-size: 14px; }
+.chart .hl .lab, .chart .hl .val { fill: var(--red); font-weight: 700; }
+.tablewrap { overflow-x: auto; padding: 10px 6px; }
+table { border-collapse: collapse; min-width: 100%; font-size: 16px; color: var(--ink); }
+th { text-align: left; padding: 8px 14px; font-weight: 700; border-bottom: 2px dashed var(--ink); vertical-align: bottom; }
+td { padding: 7px 14px; border-bottom: 1px dashed var(--muted); }
+td:not(:first-child), th:not(:first-child) { text-align: right; }
+tr.hl td { background: var(--mark); font-weight: 700; }
+
+/* limitations, glossary */
+.warns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 18px; }
+.warn { padding: 14px 16px 16px; min-width: 0; }
+.warn:nth-child(odd) { transform: rotate(.7deg); } .warn:nth-child(even) { transform: rotate(-.6deg); }
+dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 20px; }
+dl .card { padding: 14px 16px 16px; min-width: 0; }
+dt { font-weight: 700; font-size: 1.2rem; }
+dd { margin: 2px 0 0; font-size: 16px; }
+
+.errors { border: 3px solid var(--red); color: var(--red); padding: 14px 18px; font-family: system-ui, sans-serif; }
+.errors ul { margin: 6px 0 0; padding-left: 1.2em; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main id="app"></main>
+
+<script type="application/json" id="paper">__PAPER_JSON__</script>
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /*validate:start*/
+  // Returns a list of human-readable problems with the paper JSON; empty means OK.
+  // build.mjs runs this same function before publishing, so keep it plain JS with no page dependencies.
+  function validate(d) {
+    const e = [];
+    if (!d || typeof d !== "object" || Array.isArray(d)) return ["paper JSON must be an object"];
+    const str = v => typeof v === "string" && v.trim() !== "";
+    const strs = v => Array.isArray(v) && v.length > 0 && v.every(str);
+    const opt = (k, ok, msg) => { if (d[k] !== undefined && !ok(d[k])) e.push(msg); };
+    if (!str(d.title)) e.push("title must be a non-empty string");
+    if (!str(d.tldr)) e.push("tldr must be a non-empty string");
+    opt("authors", strs, "authors must be a list of strings");
+    opt("venue", str, "venue must be a string");
+    opt("url", v => typeof v === "string" && /^https?:\/\//.test(v), "url must start with http:// or https://");
+    opt("scoreboard", v => Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(x => x && str(x.value) && str(x.label) && (x.note === undefined || str(x.note))),
+      "scoreboard must be 1–6 entries of {value, label, note?} strings");
+    const steps = (v, where) => Array.isArray(v) && v.every((s, i) => s && str(s.label) || (e.push(`${where}[${i}].label must be a non-empty string`), true));
+    if (!Array.isArray(d.bigPicture) || d.bigPicture.length < 3 || d.bigPicture.length > 6) e.push("bigPicture must have 3–6 stages");
+    else steps(d.bigPicture, "bigPicture");
+    if (!Array.isArray(d.panels)) e.push("panels must be a list");
+    else {
+      if (d.panels.length > 8) e.push(`panels has ${d.panels.length} entries; 8 at most`);
+      d.panels.forEach((p, i) => {
+        if (!p || !str(p.title)) e.push(`panels[${i}].title must be a non-empty string`);
+        if (!p || !str(p.ref)) e.push(`panels[${i}].ref is missing (every panel must cite the paper)`);
+        if (!p || !strs(p.notes)) e.push(`panels[${i}].notes must be a non-empty list of strings`);
+        if (p && p.flow !== undefined && !(Array.isArray(p.flow) && steps(p.flow, `panels[${i}].flow`))) e.push(`panels[${i}].flow must be a list`);
+        if (p && p.equations !== undefined && !strs(p.equations)) e.push(`panels[${i}].equations must be a list of LaTeX strings`);
+      });
+    }
+    opt("results", r => r && Array.isArray(r.columns) && Array.isArray(r.rows) && r.rows.every(Array.isArray), "results needs columns (list) and rows (list of lists)");
+    opt("limitations", strs, "limitations must be a list of strings");
+    opt("glossary", g => Array.isArray(g) && g.every(x => x && str(x.term) && str(x.def)), "glossary must be a list of {term, def}");
+    return e;
+  }
+  /*validate:end*/
+
+  const h = (tag, attrs, ...kids) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    for (const c of kids.flat()) if (c != null) el.append(c);
+    return el;
+  };
+  const NS = "http://www.w3.org/2000/svg";
+  const s = (tag, attrs, text) => {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+    if (text != null) el.textContent = text;
+    return el;
+  };
+  const PALETTE = ["blue", "violet", "green", "yellow", "cyan", "red"];
+
+  function mathEl(tex) {
+    const div = h("div", { class: "eq sk", "data-shape": "frame" });
+    if (window.katex) {
+      div.innerHTML = katex.renderToString(tex, { output: "mathml", displayMode: true, throwOnError: false });
+      // parse errors and unknown macros (a paper's own \R) render partially: show the source instead
+      if (div.querySelector(".katex-error, [mathcolor]") || !div.querySelector("math")) div.replaceChildren(h("code", {}, tex));
+    } else div.append(h("code", {}, tex));
+    return div;
+  }
+
+  // colors: one per node, or a single color for every node
+  function flow(steps, big, colors) {
+    return h("div", { class: "flow sk" + (big ? " big" : "") }, steps.map((st, i) =>
+      h("div", { class: "node", "data-fill": Array.isArray(colors) ? colors[i % colors.length] : colors },
+        h("b", {}, st.label), st.text ? h("span", {}, st.text) : null)));
+  }
+
+  // Numbers like "28.4", "≈ 3.5", "41.8%" parse; "2.3·10¹⁹" or "—" do not.
+  const num = c => { const t = String(c ?? "").replace(/[≈~%\s,]/g, ""); return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : null; };
+  const blank = c => /^\s*[—–-]?\s*$/.test(String(c ?? ""));
+  const niceStep = range => { const raw = range / 5, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; };
+
+  // Dot plot of one numeric column: text is laid out here, the sketchy marks are drawn by draw().
+  function dotPlot(r, j) {
+    const pts = r.rows.map((row, i) => ({ label: String(row[0] ?? ""), v: num(row[j]), raw: String(row[j]).trim(), hl: i === r.highlight })).filter(p => p.v !== null);
+    let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+    const pad = (hi - lo || Math.abs(hi) || 1) * 0.08; lo -= pad; hi += pad;
+    const step = niceStep(hi - lo); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const L = 220, R = 610, row = 34, top = 16, base = top + pts.length * row, H = base + 36;
+    const x = v => L + (v - lo) / (hi - lo) * (R - L);
+    const svg = s("svg", { viewBox: `0 0 680 ${H}`, role: "img", "aria-label": `${r.columns[j]}: ` + pts.map(p => `${p.label} ${p.raw}`).join(", ") });
+    const ticks = [];
+    for (let t = lo; t <= hi + step / 2; t += step) { ticks.push(x(t)); svg.append(s("text", { class: "tick", x: x(t), y: base + 24, "text-anchor": "middle" }, String(+t.toFixed(6)))); }
+    const marks = pts.map((p, i) => {
+      const y = top + i * row + row / 2, g = s("g", p.hl ? { class: "hl" } : {});
+      g.append(s("text", { class: "lab", x: L - 14, y: y + 5, "text-anchor": "end" }, p.label.length > 28 ? p.label.slice(0, 27) + "…" : p.label),
+        s("text", { class: "val", x: x(p.v) + 16, y: y + 5 }, p.raw));
+      svg.append(g);
+      return { y, x: x(p.v), hl: p.hl };
+    });
+    svg.dataset.plot = JSON.stringify({ L, R, top, base, ticks, marks });
+    return h("figure", { class: "chart" }, h("h3", {}, r.columns[j]), svg);
+  }
+
+  let data, errors;
+  try { data = JSON.parse(document.getElementById("paper").textContent); errors = validate(data); }
+  catch (err) { data = null; errors = ["paper JSON could not be parsed: " + err.message]; }
+
+  const app = document.getElementById("app");
+  const showErrors = list => {
+    console.error("paper-sketch:", list);
+    app.prepend(h("div", { class: "errors", role: "alert" }, h("strong", {}, "This sketch has problems:"), h("ul", {}, list.map(x => h("li", {}, x)))));
+  };
+  if (errors.length) { showErrors(errors); if (!data) return; }
+  const d = data;
+
+  try {
+    app.append(h("header", {},
+      h("h1", {}, h("span", {}, d.title || "Untitled paper")),
+      h("p", { class: "byline" }, [d.authors?.join(", "), d.venue].filter(Boolean).join(". "),
+        typeof d.url === "string" && /^https?:\/\//.test(d.url) ? [" ", h("a", { href: d.url, target: "_blank", rel: "noopener" }, "Read the paper")] : null),
+      h("p", { class: "tldr sk", "data-shape": "note" }, d.tldr || "")));
+
+    if (d.scoreboard?.length) app.append(h("section", { "aria-label": "Scoreboard" }, h("h2", {}, "The scoreboard"),
+      h("div", { class: "board" }, d.scoreboard.map((sc, i) => h("div", { class: "score sk", "data-fill": PALETTE[(i + 2) % PALETTE.length] },
+        h("b", {}, sc.value), h("span", { class: "lab" }, sc.label), sc.note ? h("span", { class: "vs" }, sc.note) : null)))));
+
+    if (d.bigPicture?.length) {
+      const n = d.bigPicture.length, mid = ["yellow", "blue", "violet", "cyan"];
+      const colors = d.bigPicture.map((_, i) => i === 0 ? "red" : i === n - 1 ? "green" : mid[(i - 1) % mid.length]);
+      app.append(h("section", {}, h("h2", {}, "The big picture"), flow(d.bigPicture, true, colors)));
+    }
+
+    if (d.panels?.length) app.append(h("section", {}, h("h2", {}, "How it works"),
+      h("div", { class: "frames" }, d.panels.map((p, i) => {
+        const color = PALETTE[i % PALETTE.length];
+        const main = [p.flow?.length ? flow(p.flow, false, color) : null, ...(p.equations || []).map(mathEl)].filter(Boolean);
+        return h("article", { class: "panel sk" + (main.length ? "" : " solo"), "data-shape": "frame" },
+          h("div", { class: "p-label" }, h("h3", {}, `${i + 1}. ${p.title}`), h("span", { class: "ref" }, p.ref || "")),
+          h("div", { class: "p-body" },
+            main.length ? h("div", { class: "p-main" }, main) : null,
+            h("div", { class: "stickies" }, (p.notes || []).map(t => h("div", { class: "sticky sk", "data-shape": "note" }, t)))));
+      }))));
+
+    if (d.results?.rows?.length) {
+      const r = d.results;
+      // chart every numeric column (up to two), only for tables small enough to read as a chart
+      const cols = r.rows.length <= 14 ? r.columns.map((_, j) => j).filter(j => j > 0
+        && r.rows.filter(row => num(row[j]) !== null).length >= 2
+        && r.rows.every(row => num(row[j]) !== null || blank(row[j]))).slice(0, 2) : [];
+      app.append(h("section", {}, h("h2", {}, "Key numbers"),
+        h("p", { class: "r-cap" }, r.caption || "", " ", h("span", { class: "ref" }, r.ref || "")),
+        cols.length ? h("div", { class: "charts" }, cols.map(j => dotPlot(r, j))) : null,
+        h("div", { class: "tablewrap sk", "data-shape": "frame" }, h("table", {},
+          h("thead", {}, h("tr", {}, r.columns.map(c => h("th", { scope: "col" }, c)))),
+          h("tbody", {}, r.rows.map((row, i) => h("tr", i === r.highlight ? { class: "hl" } : {}, row.map(c => h("td", {}, c)))))))));
+    }
+
+    if (d.limitations?.length) app.append(h("section", {}, h("h2", {}, "Limitations"),
+      h("div", { class: "warns" }, d.limitations.map(x => h("div", { class: "warn sk", "data-shape": "warn" }, x)))));
+
+    if (d.glossary?.length) app.append(h("section", {}, h("h2", {}, "Glossary"),
+      h("dl", {}, d.glossary.map(g => h("div", { class: "card sk", "data-shape": "frame" }, h("dt", {}, g.term), h("dd", {}, g.def))))));
+  } catch (err) {
+    // a wrongly typed field must never leave a blank page
+    showErrors(["the page could not draw this paper: " + err.message]);
+  }
+
+  // ---- sketch layer ----
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function layer(el) {
+    let svg = el.querySelector(":scope > svg.ink");
+    if (!svg) { svg = document.createElementNS(NS, "svg"); svg.setAttribute("class", "ink"); svg.setAttribute("aria-hidden", "true"); el.prepend(svg); }
+    svg.replaceChildren();
+    return svg;
+  }
+  // hatched fill as a faint layer under a full-strength outline, so text on top stays readable
+  function filledRect(rc, svg, x, y, w, hgt, o, fill) {
+    const g = s("g", { opacity: "0.45" });
+    g.append(rc.rectangle(x, y, w, hgt, { ...o, ...fill, stroke: "none" }));
+    svg.append(g, rc.rectangle(x, y, w, hgt, o));
+  }
+  function arrow(rc, g, x1, y1, x2, y2, o) {
+    g.append(rc.line(x1, y1, x2, y2, o));
+    const a = Math.atan2(y2 - y1, x2 - x1), L = 13;
+    for (const t of [-0.45, 0.45]) g.append(rc.line(x2, y2, x2 - L * Math.cos(a + t), y2 - L * Math.sin(a + t), o));
+  }
+
+  function draw() {
+    if (!window.rough) return; // shortcut: without rough.js the page stays readable, just unsketched
+    const ink = css("--ink"), base = { stroke: ink, roughness: 1.2, bowing: 1.2 };
+    const hachure = c => ({ fill: css("--" + c), fillStyle: "hachure", hachureGap: 7, hachureAngle: -41, fillWeight: 1.1 });
+    let seed = 1;
+
+    // switch flow layouts first so every measurement below sees the final layout
+    const flows = [...document.querySelectorAll(".flow.sk")];
+    flows.forEach(f => {
+      const n = f.querySelectorAll(":scope > .node").length, gap = 60; // gap matches .flow { gap }
+      f.classList.remove("vertical");
+      const tooNarrow = (f.clientWidth - gap * (n - 1)) / n < (f.classList.contains("big") ? 180 : 150);
+      const overflows = !tooNarrow && [...f.querySelectorAll(":scope > .node")].some(nd => nd.scrollWidth > nd.clientWidth + 1);
+      f.classList.toggle("vertical", tooNarrow || overflows);
+    });
+
+    document.querySelectorAll(".sk:not(.flow)").forEach(el => {
+      const svg = layer(el), rc = rough.svg(svg), w = el.clientWidth, hgt = el.clientHeight, shape = el.dataset.shape;
+      let o = { ...base, strokeWidth: 1.5, seed: seed++ };
+      if (shape === "note") o = { ...o, fill: css("--note"), fillStyle: "solid", stroke: css("--yellow"), strokeWidth: 1.2 };
+      else if (shape === "warn") o = { ...o, fill: css("--warn"), fillStyle: "solid", stroke: css("--red"), strokeWidth: 1.4 };
+      else if (shape === "frame" && el.classList.contains("eq")) o = { ...o, strokeLineDash: [6, 6], strokeWidth: 1.2 };
+      if (el.dataset.fill) filledRect(rc, svg, 2, 2, w - 4, hgt - 4, { ...o, strokeWidth: 2 }, hachure(el.dataset.fill));
+      else svg.append(rc.rectangle(2, 2, w - 4, hgt - 4, o));
+    });
+
+    flows.forEach(f => {
+      const nodes = [...f.querySelectorAll(":scope > .node")], big = f.classList.contains("big"), vertical = f.classList.contains("vertical");
+      const svg = layer(f), rc = rough.svg(svg);
+      const box = n => ({ x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight });
+      nodes.forEach((n, i) => {
+        const b = box(n);
+        filledRect(rc, svg, b.x, b.y, b.w, b.h, { ...base, strokeWidth: big ? 2.2 : 1.6, seed: seed++ }, hachure(n.dataset.fill));
+        if (i === 0) return;
+        const a = box(nodes[i - 1]), o = { ...base, strokeWidth: big ? 2.6 : 2, seed: seed++ };
+        if (vertical) arrow(rc, svg, a.x + a.w / 2, a.y + a.h + 6, b.x + b.w / 2, b.y - 6, o);
+        else arrow(rc, svg, a.x + a.w + 8, a.y + a.h / 2, b.x - 8, b.y + b.h / 2, o);
+      });
+    });
+
+    document.querySelectorAll(".chart svg[data-plot]").forEach(svg => {
+      const p = JSON.parse(svg.dataset.plot), rc = rough.svg(svg);
+      svg.querySelector(":scope > g.marks")?.remove();
+      const g = s("g", { class: "marks" }); svg.prepend(g);
+      g.append(rc.line(p.L, p.base, p.R + 10, p.base, { ...base, strokeWidth: 1.6, seed: seed++ }));
+      p.ticks.forEach(tx => g.append(rc.line(tx, p.base - 4, tx, p.base + 5, { ...base, strokeWidth: 1.2, seed: seed++ })));
+      p.marks.forEach(m => {
+        const col = m.hl ? css("--red") : css("--muted");
+        g.append(rc.line(p.L, m.y, m.x, m.y, { ...base, stroke: col, strokeWidth: m.hl ? 2.6 : 1.6, seed: seed++ }));
+        g.append(rc.circle(m.x, m.y, m.hl ? 20 : 14, { ...base, stroke: col, fill: m.hl ? css("--red") : css("--muted"), fillStyle: m.hl ? "solid" : "hachure", hachureGap: 3, strokeWidth: 1.6, seed: seed++ }));
+      });
+    });
+  }
+
+  let raf = 0;
+  const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
+  new ResizeObserver(redraw).observe(app); // window resizes, late fonts, layout switches
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(redraw);
+  redraw();
+})();
+</script>

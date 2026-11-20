@@ -1,0 +1,174 @@
+{
+  "title": "Attention Is All You Need",
+  "authors": ["Ashish Vaswani", "Noam Shazeer", "Niki Parmar", "Jakob Uszkoreit", "Llion Jones", "Aidan N. Gomez", "Łukasz Kaiser", "Illia Polosukhin"],
+  "venue": "arXiv 1706.03762v7 · NIPS 2017 · Google Brain / Google Research",
+  "url": "https://arxiv.org/abs/1706.03762",
+  "tldr": "A translation model built only from attention, with no recurrence and no convolution, beats the previous best results (ensembles included) at a fraction of the training cost.",
+  "scoreboard": [
+    {"value": "28.4", "label": "BLEU, English → German", "note": "more than 2 BLEU above the best ensembles (Table 2)"},
+    {"value": "41.8", "label": "BLEU, English → French", "note": "new single-model state of the art (Table 2)"},
+    {"value": "3.5 days", "label": "to train the big model", "note": "on 8 P100 GPUs; the base model takes 12 hours (§5.2)"},
+    {"value": "< ¼", "label": "of the previous best's training cost", "note": "English → French (§6.1)"},
+    {"value": "92.7", "label": "F1 on English parsing", "note": "semi-supervised, with no task-specific tuning (Table 4)"}
+  ],
+  "bigPicture": [
+    {"label": "Problem", "text": "RNNs read tokens one after another, so training can't be parallelised within a sentence and distant words are many steps apart."},
+    {"label": "Key idea", "text": "Drop recurrence and convolution entirely: every position attends to every other position directly."},
+    {"label": "Method", "text": "The Transformer: an encoder and a decoder, each 6 layers of multi-head self-attention plus a feed-forward network."},
+    {"label": "Result", "text": "28.4 BLEU EN→DE (over 2 BLEU above the best, ensembles included) and 41.8 EN→FR, trained in 3.5 days on 8 GPUs."}
+  ],
+  "panels": [
+    {
+      "title": "The architecture",
+      "ref": "§3, §3.1, Fig. 1",
+      "flow": [
+        {"label": "Embed + position", "text": "tokens → vectors, plus positional encoding"},
+        {"label": "Encoder ×6", "text": "self-attention → feed-forward"},
+        {"label": "Decoder ×6", "text": "masked self-attention → attention over encoder → feed-forward"},
+        {"label": "Linear + softmax", "text": "next-token probabilities"}
+      ],
+      "equations": ["\\mathrm{LayerNorm}(x + \\mathrm{Sublayer}(x))"],
+      "notes": [
+        "Encoder and decoder are each a stack of N = 6 identical layers",
+        "Every sub-layer has a residual connection followed by layer normalisation (formula above)",
+        "All sub-layers and embeddings output vectors of size d_model = 512",
+        "Decoder self-attention is masked and outputs are shifted by one, so position i only sees positions before i",
+        "Auto-regressive: generates the output one symbol at a time"
+      ]
+    },
+    {
+      "title": "Scaled dot-product attention",
+      "ref": "§3.2.1, Fig. 2 (left), Eq. 1",
+      "flow": [
+        {"label": "Q · Kᵀ", "text": "compare each query with all keys"},
+        {"label": "÷ √d_k", "text": "scale down"},
+        {"label": "mask", "text": "decoder only: block future positions (−∞)"},
+        {"label": "softmax · V", "text": "weighted sum of values"}
+      ],
+      "equations": ["\\mathrm{Attention}(Q,K,V) = \\mathrm{softmax}\\!\\left(\\frac{QK^{T}}{\\sqrt{d_k}}\\right)V"],
+      "notes": [
+        "Queries and keys have dimension d_k; values have dimension d_v",
+        "Why scale: for large d_k the dot products grow large (variance d_k) and push softmax into regions with tiny gradients",
+        "Dot-product beats additive attention in practice: faster and more memory-efficient via optimised matrix multiplication",
+        "Without scaling, additive attention outperforms dot-product for larger d_k"
+      ]
+    },
+    {
+      "title": "Multi-head attention",
+      "ref": "§3.2.2, §3.2.3, Fig. 2 (right)",
+      "equations": [
+        "\\mathrm{MultiHead}(Q,K,V) = \\mathrm{Concat}(\\mathrm{head}_1,\\dots,\\mathrm{head}_h)\\,W^{O}",
+        "\\mathrm{head}_i = \\mathrm{Attention}(QW_i^{Q},\\, KW_i^{K},\\, VW_i^{V})"
+      ],
+      "notes": [
+        "h = 8 heads run in parallel, each with d_k = d_v = d_model / h = 64",
+        "Total cost is similar to one full-size head",
+        "Lets the model attend to different representation subspaces at different positions; a single head averages this away",
+        "Used three ways: encoder self-attention, masked decoder self-attention, and encoder–decoder attention (queries from decoder, keys and values from encoder)"
+      ]
+    },
+    {
+      "title": "Feed-forward and embeddings",
+      "ref": "§3.3, §3.4, Eq. 2",
+      "equations": ["\\mathrm{FFN}(x) = \\max(0,\\, xW_1 + b_1)\\,W_2 + b_2"],
+      "notes": [
+        "Applied to each position separately and identically: two linear layers with a ReLU between",
+        "Inner size d_ff = 2048; input and output size d_model = 512",
+        "Equivalent to two convolutions with kernel size 1; parameters differ from layer to layer",
+        "Input embeddings, output embeddings and the pre-softmax linear layer share one weight matrix",
+        "Embedding weights are multiplied by √d_model"
+      ]
+    },
+    {
+      "title": "Positional encoding",
+      "ref": "§3.5, Table 3 (E)",
+      "equations": [
+        "PE_{(pos,\\,2i)} = \\sin\\!\\left(pos / 10000^{2i/d_{model}}\\right)",
+        "PE_{(pos,\\,2i+1)} = \\cos\\!\\left(pos / 10000^{2i/d_{model}}\\right)"
+      ],
+      "notes": [
+        "No recurrence or convolution, so word order must be injected explicitly",
+        "Added to the input embeddings at the bottom of both stacks (same size d_model)",
+        "Each dimension is a sinusoid; wavelengths form a geometric progression from 2π to 10000·2π",
+        "Chosen because PE at pos + k is a linear function of PE at pos, which should make relative positions easy to learn",
+        "Learned position embeddings gave nearly identical results (25.7 vs 25.8 dev BLEU); sinusoids kept because they may extrapolate to longer sequences"
+      ]
+    },
+    {
+      "title": "Why self-attention",
+      "ref": "§4, Table 1",
+      "flow": [
+        {"label": "Self-attention", "text": "O(n²·d) per layer · O(1) sequential · path O(1)"},
+        {"label": "Recurrent", "text": "O(n·d²) per layer · O(n) sequential · path O(n)"},
+        {"label": "Convolutional", "text": "O(k·n·d²) per layer · O(1) sequential · path O(log_k n)"}
+      ],
+      "notes": [
+        "Three criteria: compute per layer, how much can run in parallel, and path length between distant positions",
+        "Shorter paths make long-range dependencies easier to learn",
+        "Self-attention is cheaper than recurrence when sequence length n < representation size d, the usual case for sentences",
+        "Restricted self-attention over a neighbourhood r gives path O(n/r); left for future work",
+        "Side benefit: attention heads are inspectable and appear to learn syntactic and semantic roles (appendix, Figs. 3–5)"
+      ]
+    },
+    {
+      "title": "Training setup",
+      "ref": "§5.1–5.4, Eq. 3",
+      "equations": ["lrate = d_{model}^{-0.5} \\cdot \\min\\!\\left(step^{-0.5},\\; step \\cdot warmup^{-1.5}\\right)"],
+      "notes": [
+        "WMT 2014 EN–DE: about 4.5M sentence pairs, byte-pair encoding, shared vocabulary of about 37,000 tokens",
+        "WMT 2014 EN–FR: 36M sentences, 32,000 word-piece vocabulary",
+        "Batches of about 25,000 source + 25,000 target tokens",
+        "One machine, 8 NVIDIA P100 GPUs: base 100,000 steps (12 h, 0.4 s/step); big 300,000 steps (3.5 days, 1.0 s/step)",
+        "Adam (β₁ = 0.9, β₂ = 0.98, ε = 10⁻⁹); learning rate warms up for 4,000 steps, then decays with 1/√step",
+        "Regularisation: residual dropout P_drop = 0.1 (base); label smoothing ε_ls = 0.1 hurts perplexity but improves BLEU"
+      ]
+    },
+    {
+      "title": "Ablations and parsing",
+      "ref": "§6.1–6.3, Tables 3–4",
+      "notes": [
+        "Decoding: beam size 4, length penalty α = 0.6; averaged last 5 (base) or 20 (big) checkpoints",
+        "One attention head is 0.9 BLEU worse than the best setting; too many heads also hurt",
+        "Smaller attention key size d_k hurts quality, so the compatibility function matters",
+        "Bigger models are better and dropout clearly helps against overfitting",
+        "Big model (d_model 1024, d_ff 4096, 16 heads, P_drop 0.3): 26.4 dev BLEU vs 25.8 for base",
+        "English constituency parsing with a 4-layer Transformer: 91.3 F1 (WSJ only, 40K sentences) and 92.7 F1 (semi-supervised); the paper says this beats all prior models except the Recurrent Neural Network Grammar (93.3), though Table 4 also lists a multi-task model at 93.0"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "WMT 2014 newstest2014 translation quality (BLEU, higher is better) and estimated training cost.",
+    "ref": "Table 2",
+    "columns": ["Model", "EN→DE BLEU", "EN→FR BLEU", "Training cost (FLOPs) EN→DE / EN→FR"],
+    "rows": [
+      ["GNMT + RL", "24.6", "39.92", "2.3·10¹⁹ / 1.4·10²⁰"],
+      ["ConvS2S", "25.16", "40.46", "9.6·10¹⁸ / 1.5·10²⁰"],
+      ["MoE", "26.03", "40.56", "2.0·10¹⁹ / 1.2·10²⁰"],
+      ["GNMT + RL Ensemble", "26.30", "41.16", "1.8·10²⁰ / 1.1·10²¹"],
+      ["ConvS2S Ensemble", "26.36", "41.29", "7.7·10¹⁹ / 1.2·10²¹"],
+      ["Transformer (base)", "27.3", "38.1", "3.3·10¹⁸"],
+      ["Transformer (big)", "28.4", "41.8", "2.3·10¹⁹"]
+    ],
+    "highlight": 6
+  },
+  "limitations": [
+    "Self-attention cost grows with n², so very long inputs (images, audio, video) need restricted attention, which is left for future work (§4, §7)",
+    "Generation is still auto-regressive, one token at a time; making it less sequential is named as a goal (§7)",
+    "Evaluated on two translation pairs and one parsing task only",
+    "On parsing it still trails the generative Recurrent Neural Network Grammar (92.7 vs 93.3 F1, Table 4)",
+    "Smaller d_k hurts, suggesting dot product may not be the best compatibility function (§6.2)",
+    "§6.1 reports 41.0 BLEU for EN→FR big, while the abstract and Table 2 report 41.8 (not stated in the paper: an inconsistency in v7)"
+  ],
+  "glossary": [
+    {"term": "Sequence transduction", "def": "Turning one sequence into another, e.g. a sentence into its translation."},
+    {"term": "Self-attention", "def": "Each position builds its new representation as a weighted mix of all positions in the same sequence."},
+    {"term": "Query, key, value", "def": "A query is compared with every key; the match scores weight the values that get summed."},
+    {"term": "Encoder–decoder attention", "def": "Decoder positions look at the encoder's output to decide what to translate next."},
+    {"term": "Auto-regressive", "def": "Each output token is predicted from the tokens generated before it."},
+    {"term": "Residual connection", "def": "A layer's input is added back to its output, which eases training of deep stacks."},
+    {"term": "BLEU", "def": "Translation quality score from n-gram overlap with reference translations; higher is better."},
+    {"term": "Byte-pair encoding", "def": "Splits words into frequent sub-word pieces so rare words are still covered."},
+    {"term": "Label smoothing", "def": "Training targets are slightly softened so the model is less over-confident."},
+    {"term": "d_model", "def": "Width of every vector passed between layers: 512 in the base model."}
+  ]
+}

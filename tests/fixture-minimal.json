@@ -1,0 +1,4 @@
+{"title": "Minimal Theory Paper", "authors": ["C. Only"], "venue": "arXiv hep-th/9901001",
+ "tldr": "A position paper with no experiments.",
+ "bigPicture": [{"label": "Claim", "text": "X"}, {"label": "Argument", "text": "Y"}, {"label": "Conclusion", "text": "Z"}],
+ "panels": [{"title": "Argument", "ref": "§2", "notes": ["One note"]}]}
