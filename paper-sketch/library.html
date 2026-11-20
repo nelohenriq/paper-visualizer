@@ -286,6 +286,15 @@ a.stat:hover { border-color: var(--amber-line); }
 .wait, .confirm { border: 1.5px dashed var(--chip-line); border-radius: 7px; }
 .bar { border: 1px solid var(--chip-line); border-radius: 5px; }
 .bar i { background: repeating-linear-gradient(-41deg, var(--amber) 0 2px, transparent 2px 7px); }
+.pform { display: grid; gap: 14px; max-width: 640px; padding: 18px 20px; border: 1.5px dashed var(--amber-line); border-radius: 8px 5px 9px 6px; }
+.pform h3 { margin: 0; font: italic 700 1.4rem/1.2 var(--hand); }
+.pf { display: grid; gap: 4px; } .pf > span { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.pf small { font: 12px var(--mono); color: var(--faint); } .pf small a, .pform a { color: var(--blue); }
+.pform input[type=text], .pform input[type=url], .pform input[type=password] { font: 13.5px var(--mono); color: var(--ink); background: var(--chip);
+  border: 1px solid var(--chip-line); border-radius: 7px; padding: 8px 12px; min-width: 0; flex: 1 1 260px; }
+.plist { display: grid; gap: 12px; max-width: 760px; } .prov { gap: 6px; } .prov b { font-size: 15px; }
+.pok { color: var(--green); font-size: 14px; } .pbad { color: var(--red); font-size: 14px; }
+.retry { margin-top: 6px; }
 .hist th { font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1.5px solid var(--line); }
 .hist td { border-bottom: 1px dashed var(--stroke-soft); }
 @media (max-width: 1100px) { .shell { grid-template-columns: 260px minmax(0, 1fr); } }
@@ -313,6 +322,7 @@ a.stat:hover { border-color: var(--amber-line); }
       <a class="paper" href="#map" data-id="map">Map of your library</a>
       <a class="paper" href="#terms" data-id="terms">All terms, A to Z</a>
       <a class="paper" href="#history" data-id="history" id="history-link" hidden>Sketch history</a>
+      <a class="paper" href="#providers" data-id="providers" id="providers-link" hidden>Model providers</a>
     </nav>
     <p class="count" id="hits" hidden></p>
     <nav id="cats"></nav>
@@ -458,17 +468,29 @@ a.stat:hover { border-color: var(--amber-line); }
   function jobLine(j) {
     const open = Object.assign(h("a", { href: "#" + encodeURIComponent(j.id.replace("/", "_")) }, "open the sketch"),
       { onclick: e => { e.preventDefault(); location.hash = j.id.replace("/", "_"); location.reload(); } });
-    const label = models.find(m => m.id === j.model)?.label || j.model;
+    const m = models.find(x => x.id === j.model), label = m?.label || j.model, who = m?.provider ? label : `Claude (${label})`;
     switch (j.status) {
       case "queued": return "waiting to download";
       case "preparing": return [`${j.phase || "preparing"}… `, since(j.started)];
       case "ready": return confirmBox(j);
-      case "starting": return `waiting for Claude (${label})`;
-      case "writing": return [`Claude (${label}) is sketching it: `, since(j.writeStarted || j.started)];
-      case "done": return [`done: Claude took ${mins(j.writeStarted || j.started, j.finished)} with ${label} · used ${kTok(j.usage?.total || 0)} tokens (${kTok(j.usage?.output || 0)} written, ${j.usage?.turns || 0} turns) · `, open];
+      case "starting": return `waiting for ${who}`;
+      case "writing": return [`${who} is sketching it: `, since(j.writeStarted || j.started)];
+      case "done": return [`done: took ${mins(j.writeStarted || j.started, j.finished)} with ${label} · used ${kTok(j.usage?.total || 0)} tokens (${kTok(j.usage?.output || 0)} written, ${j.usage?.turns || 0} turns) · `, open];
       case "cancelled": return "cancelled";
-      default: return [j.error || "failed", j.tail ? h("pre", {}, j.tail) : null];
+      default: return [j.error || "failed", retryBox(j), j.tail ? h("pre", {}, j.tail) : null];
     }
+  }
+  // a run that failed after parsing can go again with any model; after a Claude usage limit, a provider comes first
+  function retryBox(j) {
+    const ok = models.filter(m => m.ok);
+    if (!j.paperTokens || !ok.length) return null;
+    const first = j.limit && !models.find(m => m.id === j.model)?.provider ? ok.find(m => m.provider) : null;
+    const sel = h("select", { "aria-label": "Model for the retry" }, ok.map(m => h("option", { value: m.id }, m.label)));
+    sel.value = (first || ok.find(m => m.id === j.model) || ok[0]).id;
+    const go = h("button", { type: "button", class: "go" }, "Try again"), msg = h("span", { class: "est" });
+    go.addEventListener("click", async () => { go.disabled = true;
+      const r = await api("retry", { id: j.id, model: sel.value }); if (r.status !== 202) { msg.textContent = r.error || "Couldn't retry."; go.disabled = false; } poll(); });
+    return h("div", { class: "row retry" }, "Try again with:", sel, go, msg);
   }
   // ---- waiting: a live clock, Claude's steps, the paper at a glance, and a ping when it's done ----
   const since = iso => h("span", { "data-since": iso }, mins(iso)); // ticks every second, see below
@@ -536,7 +558,7 @@ a.stat:hover { border-color: var(--amber-line); }
       const ul = box.querySelector("ul");
       ul.querySelectorAll("li[data-key]").forEach(li => { if (!shown.some(j => j.key === li.dataset.key)) li.remove(); });
       shown.slice().reverse().forEach(j => {
-        const key = j.key, sig = j.status === "ready" ? "ready:" + models.filter(m => m.ok).length : "";
+        const key = j.key, sig = ["ready", "failed"].includes(j.status) ? j.status + ":" + (j.finished || "") + ":" + models.filter(m => m.ok).length : "";
         let li = ul.querySelector(`li[data-key="${CSS.escape(key)}"]`);
         if (!li) { li = h("li", { "data-key": key }, h("b", {}, ""), " ", h("span", { class: "line" }), h("div", { class: "wait" })); ul.prepend(li); }
         li.className = "job " + j.status;
@@ -958,7 +980,7 @@ a.stat:hover { border-color: var(--amber-line); }
     const head = h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "Sketch history")));
     if (!rows) return $("pane").replaceChildren(head, h("p", { class: "empty" }, "The history comes from the local server (serve.mjs), which isn't answering."));
     if (!rows.length) return $("pane").replaceChildren(head, h("p", { class: "empty" }, "No sketches made from this page yet. Sketch a paper from Discover and it shows up here."));
-    const label = id => models.find(m => m.id === id)?.label || id.replace(/^claude-/, "");
+    const label = r => r.provider ? `${r.provider} · ${r.modelName}` : models.find(m => m.id === r.model)?.label || r.model.replace(/^claude-/, "");
     const when = iso => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     const off = r => r.estimated ? Math.round(100 * (r.totalTokens - r.estimated) / r.estimated) : null;
     const total = rows.reduce((a, r) => a + r.totalTokens, 0), slim = rows.filter(r => r.overhead);
@@ -969,14 +991,78 @@ a.stat:hover { border-color: var(--amber-line); }
     const paperLink = r => { const p = byId[libId(r.id)]; return p ? h("a", { href: "#" + encodeURIComponent(p.id) }, p.title) : r.id; };
     $("pane").replaceChildren(head, h("div", { class: "hist" }, h("table", {},
       h("thead", {}, h("tr", {}, ["When", "Paper", "Model", "Time", "Turns", "Tokens used", "Estimate"].map(t => h("th", { scope: "col" }, t)))),
-      h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, when(r.date)), h("td", {}, paperLink(r)), h("td", {}, label(r.model)),
+      h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, when(r.date)), h("td", {}, paperLink(r)), h("td", {}, label(r)),
         h("td", {}, r.seconds ? mins(new Date(0).toISOString(), new Date(r.seconds * 1000).toISOString()) : "–"), h("td", {}, String(r.turns || "–")),
         h("td", {}, kTok(r.totalTokens) + (r.overhead ? "" : " (old setup)")),
         h("td", {}, r.estimated ? `${kTok(r.estimated)} (${off(r) > 0 ? "+" : ""}${off(r)}%)` : "–")))))));
   }
-  if (local) $("history-link").hidden = false;
+  if (local) $("history-link").hidden = $("providers-link").hidden = false;
 
-  const VIEWS = { study, map, terms, history }, NAMES = { study: "Study cards", map: "Map of your library", terms: "All terms", history: "Sketch history" };
+  // ---- model providers: sketch through OpenRouter, OpenCode Zen or any Anthropic-compatible API (keys stay in serve.mjs) ----
+  async function providersView() {
+    const head = h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "Model providers")),
+      h("p", {}, "When your Claude limits run low, sketch through another provider instead. Any service that speaks Anthropic's Messages API works; "
+        + "OpenRouter and OpenCode Zen have free models. Keys are kept by the local server in .work/providers.json (not in git, not in this page)."));
+    const data = local ? await fetch("api/providers", { cache: "no-store" }).then(r => r.json()).catch(() => null) : null;
+    if (!data) return $("pane").replaceChildren(head, h("p", { class: "empty" }, "Providers are set up through the local server (serve.mjs), which isn't answering."));
+    let editing = null;
+    const refresh = () => { models = []; poll(); providersView(); }; // the model pickers in the queue pick up the change
+    const field = (label, input, hint) => h("label", { class: "pf" }, h("span", {}, label), input, hint ? h("small", {}, hint) : null);
+    const name = h("input", { type: "text", maxlength: "40", placeholder: "OpenRouter", autocomplete: "off" });
+    const base = h("input", { type: "url", placeholder: "https://openrouter.ai/api", autocomplete: "off" });
+    const key = h("input", { type: "password", placeholder: "sk-or-…", autocomplete: "new-password" });
+    const model = h("input", { type: "text", list: "pmodels", placeholder: "pick from the list, or type a model id", autocomplete: "off" });
+    const list = h("datalist", { id: "pmodels" }), freeOnly = h("input", { type: "checkbox", id: "free-only", checked: "" });
+    const keysLink = h("a", { target: "_blank", rel: "noopener", hidden: "" }, "get a key ↗");
+    const msg = h("p", { class: "est", "aria-live": "polite" }), found = h("span", { class: "est" });
+    let fetched = [];
+    const fill = () => { const rows = freeOnly.checked ? fetched.filter(m => m.free) : fetched;
+      list.replaceChildren(...rows.map(m => h("option", { value: m.id }, (m.free ? "free · " : "") + m.name)));
+      found.textContent = fetched.length ? `${rows.length} model${rows.length === 1 ? "" : "s"} in the list` : ""; };
+    freeOnly.addEventListener("change", fill);
+    const load = h("button", { type: "button" }, "Load models");
+    load.addEventListener("click", async () => { load.disabled = true; found.textContent = "asking the provider…";
+      const r = await api("providers/models", { id: editing?.id, baseUrl: base.value, apiKey: key.value });
+      load.disabled = false; if (r.status !== 200) { found.textContent = r.error || "Couldn't load the list."; return; }
+      fetched = r.models || []; fill(); });
+    const presets = h("div", { class: "row" }, "Start from:", data.presets.map(p => { const b = h("button", { type: "button" }, p.name);
+      b.addEventListener("click", () => { name.value = p.name; base.value = p.baseUrl; keysLink.href = p.keys; keysLink.hidden = false; fetched = []; fill(); key.focus(); });
+      return b; }));
+    const save = h("button", { type: "submit", class: "go" }, "Save and test"), cancel = h("button", { type: "button", hidden: "" }, "Cancel edit");
+    cancel.addEventListener("click", () => providersView());
+    const form = h("form", { class: "pform" }, h("h3", {}, "Add a provider"), presets,
+      field("Name", name), field("Base URL", base, "Claude Code adds /v1/messages itself."),
+      field("API key", key, keysLink), h("div", { class: "pf" }, h("span", {}, "Model"), h("div", { class: "row" }, model, load),
+        h("div", { class: "row" }, freeOnly, h("label", { for: "free-only" }, "free models only"), found), list),
+      h("div", { class: "row" }, save, cancel), msg);
+    form.addEventListener("submit", async e => { e.preventDefault(); save.disabled = true;
+      msg.textContent = "Saved. Testing it: the model has to open a file with a tool and quote a word from it (up to 2 minutes)…";
+      const r = await api("providers/save", { id: editing?.id, name: name.value, baseUrl: base.value, apiKey: key.value, model: model.value });
+      save.disabled = false;
+      if (r.status !== 200) { msg.textContent = r.error || "Couldn't save."; return; }
+      refresh(); });
+    const status = p => p.ok === true ? h("span", { class: "pok" }, "✓ " + p.note) : p.ok === false ? h("span", { class: "pbad" }, "✗ " + p.note) : h("span", { class: "est" }, "not tested yet");
+    const card = p => {
+      const test = h("button", { type: "button" }, "Test again"), edit = h("button", { type: "button" }, "Edit"), del = h("button", { type: "button" }, "Remove");
+      const note = h("span", { class: "est" });
+      test.addEventListener("click", async () => { test.disabled = true; note.textContent = "testing (up to 2 minutes)…"; await api("providers/test", { id: p.id }); refresh(); });
+      del.addEventListener("click", async () => { if (!confirm(`Remove ${p.name} · ${p.model}? Its key is deleted from this machine.`)) return; await api("providers/remove", { id: p.id }); refresh(); });
+      edit.addEventListener("click", () => { editing = p; name.value = p.name; base.value = p.baseUrl; model.value = p.model; key.value = "";
+        key.placeholder = `saved (${p.key}); leave empty to keep it`; form.querySelector("h3").textContent = "Edit " + p.name; cancel.hidden = false;
+        form.scrollIntoView({ block: "nearest", behavior: "smooth" }); name.focus(); });
+      return h("div", { class: "card prov" }, h("b", {}, `${p.name} · ${p.model}`), h("span", { class: "est" }, `${p.baseUrl} · key ${p.key}`
+        + (p.checked ? ` · checked ${new Date(p.checked).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "")),
+        status(p), h("div", { class: "row" }, test, edit, del, note));
+    };
+    $("pane").replaceChildren(head,
+      h("section", { class: "d-sec" }, h("h3", {}, "Your providers"),
+        data.providers.length ? h("div", { class: "plist" }, data.providers.map(card))
+          : h("p", { class: "empty" }, "None yet. Only providers that pass the tool test show up in the model picker.")),
+      form);
+  }
+
+  const VIEWS = { study, map, terms, history, providers: providersView },
+    NAMES = { study: "Study cards", map: "Map of your library", terms: "All terms", history: "Sketch history", providers: "Model providers" };
   function show() {
     pinged = null; // a new view sets its own title
     const want = decodeURIComponent(location.hash.slice(1)), p = byId[want], [view, arg] = want.split("/");

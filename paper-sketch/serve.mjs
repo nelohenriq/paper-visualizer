@@ -13,12 +13,14 @@ import { fileURLToPath } from "node:url";
 import { classify, lookupS2, uploadId } from "./resolve.mjs";
 import { paperPreview, describeStep } from "./preview.mjs";
 import { estimateTokens, median } from "./estimate.mjs";
+import * as P from "./providers.mjs";
 
 const repo = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const siteDir = join(repo, "site"), workDir = join(repo, ".work"), usageLog = join(workDir, "usage.jsonl");
 const args = process.argv.slice(2);
 const port = Number(args.find(a => /^\d+$/.test(a)) || 8000);
 const node = process.execPath;
+const CLAUDE = process.env.PS_CLAUDE_BIN || "claude"; // tests swap in a stand-in
 
 function rebuild() {
   const r = spawnSync(node, [join(repo, "paper-sketch/build-site.mjs"), join(repo, "paper-sketches"), siteDir], { cwd: repo, encoding: "utf8" });
@@ -44,19 +46,22 @@ const MODELS = [
   { id: "claude-fable-5-2", label: "Fable 5.2", weight: "heaviest; rarely needed for a sketch" }
 ].map(m => ({ ...m, ok: null }));
 // onData gets stdout and stderr; onOut, when given, gets stdout instead
-const run = (cmd, argv, onData, onOut) => new Promise(done => {
-  const child = spawn(cmd, argv, { cwd: repo, windowsHide: true });
-  let out = "";
+// opts.env replaces the environment (another provider); opts.timeout kills the run after that many ms
+const run = (cmd, argv, onData, onOut, opts = {}) => new Promise(done => {
+  // stdin closed: Claude Code otherwise waits 3 s for piped input on every run
+  const child = spawn(cmd, argv, { cwd: repo, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], ...(opts.env ? { env: opts.env } : {}) });
+  let out = "", timedOut = false;
+  const timer = opts.timeout ? setTimeout(() => { timedOut = true; child.kill(); }, opts.timeout) : null;
   child.stdout?.on("data", d => { out += d; (onOut || onData)?.(d); }); child.stderr?.on("data", d => onData?.(d));
-  child.on("error", e => done({ code: -1, out, error: e }));
-  child.on("close", code => done({ code, out }));
+  child.on("error", e => { clearTimeout(timer); done({ code: -1, out, error: e }); });
+  child.on("close", code => { clearTimeout(timer); done({ code, out, timedOut }); });
 });
 // Headless runs leave out the user's MCP servers, user-level hooks and plugins, and all but the tools a sketch needs:
 // together they were ~58k tokens re-sent on every turn (measured 2026-11-20), against ~9k without them.
 const SLIM = ["--strict-mcp-config", "--setting-sources", "project,local", "--tools", "Read,Write,Edit,Glob,Grep,Bash"];
 (async () => {
   for (const m of MODELS) {
-    const r = await run("claude", ["-p", "Reply with exactly: OK", "--model", m.id, "--max-turns", "1", "--output-format", "json", ...SLIM]);
+    const r = await run(CLAUDE, ["-p", "Reply with exactly: OK", "--model", m.id, "--max-turns", "1", "--output-format", "json", ...SLIM]);
     let j = {}; try { j = JSON.parse(r.out); } catch {}
     m.ok = r.code === 0 && !j.is_error;
     const u = j.usage || {}; // what one turn costs before any paper: system prompt, tools, instructions in context
@@ -66,12 +71,33 @@ const SLIM = ["--strict-mcp-config", "--setting-sources", "project,local", "--to
   console.log("models:", MODELS.map(m => `${m.label} ${m.ok ? "ok" : "unavailable"}`).join(", "));
 })();
 
+// ---- other providers (see providers.mjs): checked when saved, not at startup, so free request quotas aren't spent ----
+const providersFile = join(workDir, "providers.json");
+let providers = P.load(providersFile);
+const providerOf = id => providers.find(p => P.pickerId(p) === id);
+const allModels = () => [...MODELS, ...providers.map(p => ({ id: P.pickerId(p), label: `${p.name} · ${p.model}`, provider: p.name,
+  weight: `through ${p.name}, nothing comes off your Claude limits; free models are weaker at long tasks and may fail the build check`,
+  ok: p.ok === true }))];
+async function probe(p) {
+  const first = await P.ping(p);
+  if (!first.ok) { Object.assign(p, first, { checked: new Date().toISOString() }); await P.save(providersFile, providers); return p; }
+  const word = P.probeWord(), rel = `.work/probe-${p.id}.txt`;
+  await mkdir(workDir, { recursive: true });
+  await writeFile(join(repo, rel), `The answer word is ${word}.\n`);
+  const r = await run(CLAUDE, ["-p", `Use the Read tool to open ${rel}, then reply with only the answer word written in it.`,
+    "--model", p.model, "--max-turns", "4", "--output-format", "json", "--allowedTools", "Read", ...SLIM], null, null, { env: P.envFor(p), timeout: 120000 });
+  await rm(join(repo, rel), { force: true });
+  Object.assign(p, P.judgeProbe(r, word), { checked: new Date().toISOString() });
+  await P.save(providersFile, providers);
+  return p;
+}
+
 // ---- estimates (see estimate.mjs) ----
 const instructionTokens = () => { try { return Math.round(readFileSync(join(repo, "paper-sketch/SKILL.md"), "utf8").length / 4); } catch { return 4000; } };
 function estimate(paperTokens) {
   let rows = [];
   try { rows = readFileSync(usageLog, "utf8").trim().split("\n").filter(Boolean).map(l => JSON.parse(l)); } catch {}
-  return MODELS.filter(m => m.ok !== false).map(m => {
+  return allModels().filter(m => m.ok !== false).map(m => {
     const mine = rows.filter(x => x.model === m.id), use = mine.length ? mine : rows;
     const basis = mine.length ? `from ${mine.length} past run${mine.length > 1 ? "s" : ""}` : rows.length ? "from runs with other models" : "rough guess until your first sketch";
     // time: seconds per paper token from timed runs (logged since the waiting panel), this model's first
@@ -151,7 +177,8 @@ async function prepare(job) {
 async function write(job) {
   job.steps = [];
   const step = text => { if (job.steps.at(-1)?.text !== text) job.steps = [...job.steps, { text, at: new Date().toISOString() }].slice(-40); job.phase = text; };
-  step("Starting Claude");
+  const prov = providerOf(job.model), who = prov ? prov.name : "Claude";
+  step("Starting " + who);
   job.expectSeconds = job.estimates?.find(e => e.model === job.model)?.seconds ?? null;
   let res = {}, buf = "";
   const onEvent = line => { // stream-json: one JSON object per line
@@ -162,8 +189,8 @@ async function write(job) {
       else if (c.type === "thinking") step("Thinking it over");
     }
   };
-  const r = await run("claude", ["-p", claudePrompt(job, `.work/${name(job.id)}/paper.md`), "--model", job.model, ...CLAUDE_FLAGS], keep(job),
-    d => { buf += d; const lines = buf.split("\n"); buf = lines.pop(); lines.forEach(onEvent); });
+  const r = await run(CLAUDE, ["-p", claudePrompt(job, `.work/${name(job.id)}/paper.md`), "--model", prov ? prov.model : job.model, ...CLAUDE_FLAGS], keep(job),
+    d => { buf += d; const lines = buf.split("\n"); buf = lines.pop(); lines.forEach(onEvent); }, prov ? { env: P.envFor(prov) } : {});
   onEvent(buf);
   job.seconds = Math.round((Date.now() - new Date(job.writeStarted)) / 1000);
   const u = res.usage || {};
@@ -171,11 +198,15 @@ async function write(job) {
     output: u.output_tokens || 0, turns: res.num_turns || 0 };
   job.usage.total = job.usage.input + job.usage.cacheRead + job.usage.cacheWrite + job.usage.output;
   const text = `${res.result || ""}\n${job.log}`;
-  if (r.code !== 0 || res.is_error) throw new Error(LIMIT.test(text) ? "Usage limit reached: try again after your limit resets (the parsed paper is kept)."
-    : `Claude stopped with an error: ${String(res.result || "").slice(0, 300) || "see log"}`);
-  if (!existsSync(fileFor(job.id))) throw new Error("Claude finished without writing the sketch file: " + String(res.result || "").slice(0, 300));
-  await appendFile(usageLog, JSON.stringify({ id: job.id, model: job.model, paperTokens: job.paperTokens, totalTokens: job.usage.total,
-    ...job.usage, seconds: job.seconds, overhead: MODELS.find(m => m.id === job.model)?.overhead,
+  if (r.code !== 0 || res.is_error) {
+    job.limit = LIMIT.test(text);
+    throw new Error(job.limit ? (prov ? `${who} says a rate or usage limit was reached: try later or with another model below.`
+      : "Usage limit reached: try again after your limit resets, or with another provider below (the parsed paper is kept).")
+      : `${who} stopped with an error: ${String(res.result || "").slice(0, 300) || "see log"}`);
+  }
+  if (!existsSync(fileFor(job.id))) throw new Error(`${who} finished without writing the sketch file: ` + String(res.result || "").slice(0, 300));
+  await appendFile(usageLog, JSON.stringify({ id: job.id, model: job.model, ...(prov ? { provider: prov.name, modelName: prov.model } : {}), paperTokens: job.paperTokens, totalTokens: job.usage.total,
+    ...job.usage, seconds: job.seconds, overhead: prov ? undefined : MODELS.find(m => m.id === job.model)?.overhead,
     estimated: job.estimates?.find(e => e.model === job.model)?.tokens, date: new Date().toISOString() }) + "\n");
   step("Adding it to your library");
   rebuild();
@@ -195,6 +226,33 @@ async function pump() {
   } }
 }
 
+// /api/providers/<action>: save (and check), test, remove, models (list what a provider offers)
+async function providerApi(action, body, res) {
+  const existing = providers.find(p => p.id === String(body.id || ""));
+  if (action === "save") {
+    const v = P.validate(body, existing);
+    if (v.error) return send(res, 400, { error: v.error });
+    if (existing) Object.assign(existing, v.value); else providers.push(v.value);
+    const p = existing || v.value;
+    await P.save(providersFile, providers);
+    if (p.ok === null) await probe(p);
+    return send(res, 200, P.publicView(p));
+  }
+  if (!existing && action !== "models") return send(res, 404, { error: "No such provider." });
+  if (action === "test") return send(res, 200, P.publicView(await probe(existing)));
+  if (action === "remove") { providers = providers.filter(p => p !== existing); await P.save(providersFile, providers); return send(res, 200, { ok: true }); }
+  if (action === "models") {
+    const base = P.normalizeBase(body.baseUrl || existing?.baseUrl), key = String(body.apiKey || "").trim() || existing?.apiKey || "";
+    if (!base) return send(res, 400, { error: "Enter an https base URL first." });
+    try {
+      const r = await fetch(base + "/v1/models", { headers: key ? { authorization: "Bearer " + key } : {}, signal: AbortSignal.timeout(20000) });
+      if (!r.ok) return send(res, 502, { error: `The provider answered ${r.status} for its model list.` });
+      return send(res, 200, { models: P.parseModels(await r.json()) });
+    } catch { return send(res, 502, { error: "Couldn't reach the provider's model list." }); }
+  }
+  return send(res, 404, { error: "Unknown action." });
+}
+
 // CSRF guard: browsers won't let another site send this custom header without a preflight we never answer,
 // and the Origin must be this server's own page.
 const allowed = req => req.headers["x-paper-sketch"] === "1"
@@ -208,7 +266,8 @@ const MAX_UPLOAD = 100e6;
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
   if (url.pathname === "/api/health") return send(res, 200, { ok: true, local: true });
-  if (url.pathname === "/api/models") return send(res, 200, MODELS);
+  if (url.pathname === "/api/models") return send(res, 200, allModels());
+  if (url.pathname === "/api/providers") return send(res, 200, { providers: providers.map(P.publicView), presets: P.PRESETS });
   if (url.pathname === "/api/preview") { // the parsed paper at a glance, for the waiting panel; only for a paper in the queue
     const job = jobs.findLast(j => j.id === url.searchParams.get("id") && j.paperTokens);
     if (!job) return send(res, 404, { error: "No parsed paper for that id." });
@@ -246,9 +305,17 @@ createServer(async (req, res) => {
       if (!jobs.some(j => j.id === c.id && active(j))) jobs.push({ ...c, key: String(++seq), status: "queued", queued: new Date().toISOString(), log: "" });
       pump(); return send(res, 202, { id: c.id });
     }
+    if (url.pathname.startsWith("/api/providers/")) return providerApi(url.pathname.slice(15), body, res);
     const id = String(body.id || ""), job = jobs.findLast(j => j.id === id && active(j)); // start/cancel name a job the server listed
+    if (url.pathname === "/api/retry") { // a run that failed after the paper was parsed: run it again, any model
+      const failed = jobs.findLast(j => j.id === id && j.status === "failed" && j.paperTokens), model = allModels().find(m => m.id === body.model && m.ok);
+      if (!failed || job) return send(res, 409, { error: "That paper isn't waiting for a retry." });
+      if (existsSync(fileFor(id))) return send(res, 409, { error: "Already sketched.", id });
+      if (!model) return send(res, 400, { error: "That model isn't available." });
+      Object.assign(failed, { status: "starting", model: model.id, error: "", limit: false, log: "", steps: [], finished: null }); pump(); return send(res, 202, { id });
+    }
     if (url.pathname === "/api/start") {
-      const model = MODELS.find(m => m.id === body.model && m.ok);
+      const model = allModels().find(m => m.id === body.model && m.ok);
       if (!job || job.status !== "ready") return send(res, 409, { error: "This paper isn't waiting to start." });
       if (!model) return send(res, 400, { error: "That model isn't available." });
       Object.assign(job, { status: "starting", model: model.id }); pump(); return send(res, 202, { id });
