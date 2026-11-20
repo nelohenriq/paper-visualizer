@@ -1,0 +1,181 @@
+{
+  "title": "Induction Head Origins of SLAM-ASR Speech Recognition Models",
+  "authors": ["Artem Fedorchenko", "Tanel Alumäe"],
+  "venue": "arXiv 2611.24721 · Tallinn University of Technology",
+  "url": "https://arxiv.org/abs/2611.24721",
+  "tldr": "Speech recognition models that plug a small trained projector into a frozen LLM work because the LLM's induction heads, the same heads that copy repeated text, read the projected speech like an earlier copy of the transcript.",
+  "categories": ["cs.CL"],
+  "suggestions": [
+    { "title": "Alignment Drift in Single-Model Speculative Decoding for ASR: Mechanism, Correction, and Cost", "url": "https://arxiv.org/abs/2608.12703", "year": 2026 },
+    { "title": "Beyond Transcript Alignment: Diagnosing Paralinguistic Information Flow in Frozen Speech-to-LLM Adapters", "url": "https://www.semanticscholar.org/paper/5c1bce6fb2c41fc60fbeb5ad57a12851ebd2466c", "year": 2026 },
+    { "title": "Understanding Zero-shot Rare Word Recognition Improvements Through LLM Integration", "url": "https://arxiv.org/abs/2502.16142", "year": 2025 },
+    { "title": "Weak-Attention Suppression For Transformer Based Speech Recognition", "url": "https://arxiv.org/abs/2005.09137", "year": 2020 },
+    { "title": "Whisper in Medusa's Ear: Multi-head Efficient Decoding for Transformer-based ASR", "url": "https://arxiv.org/abs/2409.15869", "year": 2024 }
+  ],
+  "motifs": ["wave", "tokens", "magnifier", "matrix", "network", "layers"],
+  "scoreboard": [
+    { "value": "23.2-53.5", "label": "Gemma WER (%) with 10 induction heads blocked", "note": "vs 3.8-4.0 intact and 4.0-4.2 for 10 random heads of the same layers (Table 1)" },
+    { "value": "64-76 %", "label": "tokens where induction-head attention peaks on the word being generated", "note": "vs 45-56 % for equally many heads with the most attention on speech (§4.5)" },
+    { "value": "0.64-0.67", "label": "Llama head pair's attention sharpness ρ (eff.)", "note": "vs 0.52-0.57 for head h1 alone (Table 2)" },
+    { "value": "81.8", "label": "Llama WER (%) at babble 0 dB with induction heads scaled ×1.5", "note": "vs 89.0 unscaled; insertions 32.1 vs 40.4 % (Table 3)" },
+    { "value": "≤ 0.2", "label": "WER points lost on clean audio by scaling", "note": "scaling C_k barely hurts clean speech (§4.5)" }
+  ],
+  "bigPicture": [
+    { "label": "Puzzle", "text": "SLAM-ASR trains only a small projector, yet a frozen LLM transcribes speech well: why?" },
+    { "label": "Key idea", "text": "Treat projected speech as a noisy earlier copy of the transcript that induction heads can match and copy." },
+    { "label": "Probes", "text": "Block induction heads, find anti-aligned head pairs, and scale heads at inference on three frozen LLMs." },
+    { "label": "Finding", "text": "ASR relies on induction heads; head pairs act as differential attention; scaling them cuts noisy-audio hallucinations in 2 of 3 LLMs." }
+  ],
+  "panels": [
+    {
+      "title": "SLAM-ASR setup",
+      "ref": "Fig. 1, §1, §4.1, §4.4",
+      "flow": [
+        { "label": "Audio", "text": "Whisper turbo encoder (frozen)" },
+        { "label": "Projector", "text": "Stack 5 encoder states → 2-layer MLP (hidden 2048, ReLU); the only trained part" },
+        { "label": "Prompt", "text": "\"Transcribe the speech:\" in the decoder's chat template" },
+        { "label": "Frozen LLM", "text": "Llama 3.2-3B, Gemma 2-2B or Ministral 3-3B generates the transcript" }
+      ],
+      "notes": [
+        "Projector outputs need not match token embeddings, and are longer than the text",
+        "so alignment and language modelling are left to the frozen LLM",
+        "Trainable end-of-speech embedding, initialised from the end-of-turn token",
+        "All three decoders use grouped-query attention (heads in a group share keys and values)",
+        "Each speech embedding covers 100 ms"
+      ]
+    },
+    {
+      "title": "Speech as the 'first occurrence'",
+      "ref": "§2, Fig. 2",
+      "flow": [
+        { "label": "Text induction", "text": "On … A B … A, the head at the second A attends to B and copies it" },
+        { "label": "Speech version", "text": "Speech embeddings of each word ≈ its token; they are followed by the next word's embeddings" },
+        { "label": "At token Vh_i", "text": "An induction head attends to the speech embeddings of Vh_{i+1} and predicts it" }
+      ],
+      "notes": [
+        "Induction heads come from text pretraining, together with in-context learning",
+        "A previous-token head in an earlier layer supplies the 'preceded by A' key",
+        "Soft-prompting view: the decoder sees a noisy, redundant version of the embedded transcript"
+      ]
+    },
+    {
+      "title": "Finding and blocking induction heads",
+      "ref": "§3.1, §4.4, Table 1",
+      "notes": [
+        "Prefix-matching score PM on BOS + 50 random tokens repeated twice, averaged over 40 sequences",
+        "C_k = top-k heads by PM; blocking uses k = 10",
+        "Block = set the head's attention logits on speech positions S to −∞",
+        "Compared with 10 random sets of 10 heads from the same layers",
+        "Evaluated on 300 test-clean utterances, 3 seeds"
+      ],
+      "equations": [
+        "PM(l,h) = \\frac{1}{N-1} \\sum_{t=N+1}^{2N-1} a^{l,h}_{t,\\,t-N+1}"
+      ]
+    },
+    {
+      "title": "Induction heads carry ASR",
+      "ref": "§4.5, Table 1",
+      "notes": [
+        "Blocking C10 raises WER in all three decoders, far above random heads",
+        "Largest in Gemma (3.8-4.0 → 23.2-53.5), where 10 heads are ≈5 % of all heads, vs 1.5 % and 1.2 % in Llama and Ministral",
+        "C_k makes up 40 / 33 / 40 % of the top-3 % ASR-important heads (Llama / Gemma / Ministral), vs 4-9 % for random heads",
+        "Within speech, C_k attention peaks on the word being generated for 64-76 % of tokens"
+      ]
+    },
+    {
+      "title": "Attention noise cancelling pairs",
+      "ref": "§2, §3.2, Eq. 1-6",
+      "flow": [
+        { "label": "h1", "text": "Head with the largest ASR importance in its layer" },
+        { "label": "h2", "text": "Head of the same layer whose output is most anti-aligned with h1" },
+        { "label": "Shared K/V", "text": "Same GQA group, so both read the same values" },
+        { "label": "Pair = one head", "text": "Effective attention a^{h1} − λ a^{h2}: common attention cancels" }
+      ],
+      "notes": [
+        "Redundant speech (several embeddings per word) spreads softmax attention: 'attention noise'",
+        "Both heads must put ≥ half their attention on speech",
+        "Constrained differential attention: shared keys, λ set by output chunks, no normalisation, attention can be negative",
+        "Sharpness ρ = share of positive attention on the previously generated word's speech embeddings"
+      ],
+      "equations": [
+        "\\left(\\text{softmax}(Q_1K_1^\\top/\\sqrt{d}) - \\lambda\\,\\text{softmax}(Q_2K_2^\\top/\\sqrt{d})\\right)V",
+        "o_t^{h_1,S} + o_t^{h_2,S} \\approx W_O^{h_1} \\sum_{j \\in S,\\, j \\le t} \\left(a_{t,j}^{h_1} - \\lambda\\, a_{t,j}^{h_2}\\right) v_j",
+        "\\rho(A) = \\frac{\\sum_{t \\in T} \\sum_{j \\in F_t} [A_{t,j}]_+}{\\sum_{t \\in T} \\sum_{j \\in S} [A_{t,j}]_+}"
+      ]
+    },
+    {
+      "title": "What the pairs do",
+      "ref": "§4.5, Table 2",
+      "notes": [
+        "Pairs: Llama layer 8 (H8, H6), Gemma layer 8 (H1, H0), Ministral layer 14 (H0, H2); same in all seeds",
+        "−cos 0.66-0.79: h2 output ≈ negative multiple of h1's",
+        "Pair is sharper than h1 alone in all decoders (Llama 0.52-0.57 → 0.64-0.67); only slightly in Ministral",
+        "Blocking h1 alone hurts far more than blocking both (Llama WER 45-56 vs 3.8-7.2): h2 is left uncancelled",
+        "Blocking h2 alone leaves WER unchanged in Gemma and Ministral"
+      ]
+    },
+    {
+      "title": "Scaling heads against noise",
+      "ref": "§3.3, §4.4, Table 3",
+      "notes": [
+        "Noisy audio raises insertions: the decoder falls back on its language prior",
+        "Multiply each C_k head's output by α = 1.5; k = 3 % of heads (20 Llama, 6 Gemma, 25 Ministral)",
+        "Compared with random heads and with all other heads of the same layers",
+        "400 test-clean + 400 test-other utterances; clean, babble and white noise at 5 and 0 dB SNR",
+        "C_k beats random heads by 1.4-2.6 noisy-mean WER and same-layer heads by 4.6-10.9",
+        "Gains vs unscaled mostly at babble 0 dB in Llama and Ministral; in Gemma scaling raises WER (C_k least)"
+      ]
+    },
+    {
+      "title": "Training & data",
+      "ref": "§4.2, §4.3, §4.4",
+      "notes": [
+        "Projector trained on LibriSpeech train-clean-100; validated on 500 dev-other utterances",
+        "AdamW, lr 1e-4, no weight decay, 1,000 warm-up steps, then constant",
+        "Batch 32, at most 5 epochs, early stopping (patience 3, every 500 steps)",
+        "3 seeds per decoder; greedy decoding",
+        "Montreal Forced Aligner gives word boundaries for alignment-based measures"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "WER and insertion rate I (%) with heads scaled by α = 1.5; noisy (mean) over babble and white noise at 5 and 0 dB; means over 3 seeds",
+    "ref": "Table 3",
+    "columns": ["decoder", "scaled", "clean WER", "babble 0 dB WER", "babble 0 dB I", "noisy (mean) WER", "noisy (mean) I"],
+    "rows": [
+      ["Llama", "none", "4.6", "89.0", "40.4", "41.9", "15.0"],
+      ["Llama", "C_k", "4.7", "81.8", "32.1", "39.9", "12.4"],
+      ["Llama", "random", "4.5", "89.9", "41.3", "42.4", "15.5"],
+      ["Llama", "same layers", "4.8", "111.8", "63.6", "50.8", "23.8"],
+      ["Gemma", "none", "4.7", "148.6", "94.9", "66.9", "37.9"],
+      ["Gemma", "C_k", "4.8", "150.0", "94.7", "67.4", "37.7"],
+      ["Gemma", "random", "4.8", "153.6", "99.0", "70.0", "40.7"],
+      ["Gemma", "same layers", "5.2", "156.2", "101.5", "72.0", "42.6"],
+      ["Ministral", "none", "4.2", "86.0", "39.3", "39.6", "14.1"],
+      ["Ministral", "C_k", "4.4", "81.8", "34.4", "38.5", "12.6"],
+      ["Ministral", "random", "4.3", "86.0", "39.6", "39.9", "14.4"],
+      ["Ministral", "same layers", "4.6", "94.0", "45.6", "43.4", "16.6"]
+    ],
+    "highlight": 1
+  },
+  "limitations": [
+    "Scaling helps only in 2 of 3 decoders; in Gemma it increases WER (C_k least)",
+    "Versus the unscaled model, gains appear almost only under babble noise at 0 dB; elsewhere WER changes by less than 1 point",
+    "Scaling the most ASR-important heads beats scaling C_k in Gemma (by 4.5 WER)",
+    "The differential-attention reading rests on an approximation (h2 projects values opposite to h1)",
+    "How these heads emerge during text pretraining is left open",
+    "Only LibriSpeech, ~3B decoders and one encoder (Whisper turbo) (not stated in the paper)",
+    "Gemma's blocking results vary heavily between seeds (23.2-53.5 WER)"
+  ],
+  "glossary": [
+    { "term": "SLAM-ASR", "def": "Speech recognition with a frozen speech encoder and frozen LLM, joined by a small trained projector." },
+    { "term": "Speech projector", "def": "MLP mapping stacked encoder states into the LLM's embedding space." },
+    { "term": "Induction head", "def": "Attention head that, on … A B … A, attends to B and copies it as the next token." },
+    { "term": "Prefix-matching score (PM)", "def": "How much a head attends to the token after an earlier copy of the current token; used to find induction heads." },
+    { "term": "Differential attention", "def": "Subtracting a second, λ-scaled attention map from the first so attention common to both cancels." },
+    { "term": "Attention noise", "def": "Attention on speech embeddings other than those of the previously generated word." },
+    { "term": "Grouped-query attention (GQA)", "def": "Heads in a group share keys and values, differing only in queries and output projection." },
+    { "term": "WER / insertion rate I", "def": "Word error rate; I = inserted words relative to reference words, a sign of hallucination." },
+    { "term": "Blocking", "def": "Setting a head's attention logits on speech positions to −∞ so it cannot read the speech." }
+  ]
+}

@@ -5,21 +5,11 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } fro
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPage } from "./build.mjs";
+import { categoryName } from "./categories.mjs";
 
 const [srcDir, outDir] = process.argv.slice(2);
 if (!srcDir || !outDir) { console.error("usage: node build-site.mjs <papersDir> <outDir>"); process.exit(2); }
 
-// shortcut: common arXiv categories only; unknown codes show as-is. Extend when new fields appear.
-const NAMES = {
-  "cs.AI": "Artificial Intelligence", "cs.CL": "Computation and Language", "cs.CV": "Computer Vision",
-  "cs.LG": "Machine Learning", "cs.NE": "Neural and Evolutionary Computing", "cs.IR": "Information Retrieval",
-  "cs.RO": "Robotics", "cs.CR": "Cryptography and Security", "cs.DS": "Data Structures and Algorithms",
-  "cs.HC": "Human-Computer Interaction", "cs.SE": "Software Engineering", "cs.DB": "Databases",
-  "cs.DC": "Distributed Computing", "cs.MA": "Multiagent Systems", "cs.SD": "Sound", "eess.AS": "Audio and Speech",
-  "eess.IV": "Image and Video Processing", "stat.ML": "Machine Learning (Statistics)", "math.OC": "Optimization and Control",
-  "q-bio.QM": "Quantitative Methods (Biology)", "q-bio.NC": "Neurons and Cognition", "physics.comp-ph": "Computational Physics",
-  "quant-ph": "Quantum Physics", "hep-th": "High Energy Physics (Theory)", "astro-ph": "Astrophysics", "econ.EM": "Econometrics"
-};
 
 const papers = [], failures = [];
 for (const file of readdirSync(srcDir).filter(f => f.endsWith(".json")).sort()) {
@@ -49,7 +39,7 @@ const related = i => papers.map((p, j) => ({ id: p.id, title: p.data.title, scor
   .filter(r => r.score > 0).sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, 4).map(r => r.id);
 
 const library = {
-  categories: Object.fromEntries([...new Set(papers.flatMap(p => p.data.categories || []))].map(c => [c, NAMES[c] || c])),
+  categories: Object.fromEntries([...new Set(papers.flatMap(p => p.data.categories || []))].map(c => [c, categoryName(c)])),
   papers: papers.map(({ id, data: d }, i) => ({
     id, title: d.title, venue: d.venue || "", tldr: d.tldr, categories: d.categories || [], tags: d.tags || [],
     related: related(i), suggestions: d.suggestions || []

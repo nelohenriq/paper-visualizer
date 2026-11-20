@@ -12,6 +12,8 @@ Files next to this skill:
 - `template.html` — the fixed page. Never edit it per paper.
 - `doodles.js` — the subject doodle library, inlined into the page by the build.
 - `build-site.mjs` + `library.html` — the library site: sidebar by category, the sketches, related papers.
+- `fetch-discover.mjs` + `discover-lib.mjs` + `categories.mjs` — the Discover home page data (arXiv RSS/API, Hugging Face).
+- `serve.mjs` — local library server (`node paper-sketch/serve.mjs`): serves the site and runs one-click sketches. It downloads and parses the PDF itself, waits for the user to confirm a model, then runs this skill headless (`claude -p`) with a fixed tool list; usage is logged to `.work/usage.jsonl` for estimates. In those runs the prompt says the paper is already parsed: read the given `paper.md` instead of steps 1–2, write the JSON, pass the build check, and never publish, commit or ask.
 - `build.mjs` — `node build.mjs <paper.json> <out.html>` validates and injects the JSON safely.
 
 ## 1. Get the PDF
@@ -128,5 +130,7 @@ git add paper-sketches/<name>.json && git commit -m "Add sketch: <title>" && git
 ```
 
 Commit and push only when the user says so. After the push, the site redeploys in about a minute at `#<name>`.
+
+The site's home page, **Discover**, is refreshed daily by CI (`fetch-discover.mjs`): new papers from the categories the user has sketched, ranked against their sketches, plus Hugging Face trending. Its "Copy prompt" buttons produce `sketch this paper <url>`, which starts this skill. Discover covers exactly the categories in `interests.json` at the repo root (`{"categories": ["cs.CL", "cs.LG"]}`); trending is filtered to them too. When the user says "follow <category>" or "unfollow <category>", edit that list (arXiv codes, e.g. `cs.RO`), then offer to commit and push. Sketching a paper in a category that isn't followed does not add suggestions; Discover only notes it. If the file is missing or empty, Discover falls back to the categories of the sketched papers.
 
 Reply with the artifact link, the local path, the tldr, and (after a push) the library link. Mention anything you could not read (scanned pages, missing figures).

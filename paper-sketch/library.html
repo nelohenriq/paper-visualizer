@@ -12,14 +12,16 @@
 :root {
   --canvas: #ffffff; --panel: #fbfbfc; --ink: #1e1e1e; --muted: #5c5f66; --line: #1e1e1e;
   --mark: #ffec99; --blue: #1971c2; --green: #2f9e44; --dot: #d9dde3;
+  --h1: #1971c23a; --h2: #6741d93a; --h3: #2f9e443a; --h4: #f08c003a; /* hatching on trending tiles */
   --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive;
   --wobble: 255px 12px 225px 12px / 12px 225px 12px 255px; /* hand-drawn box corners */
 }
 @media (prefers-color-scheme: dark) {
   :root { --canvas: #121212; --panel: #18191b; --ink: #e3e3e8; --muted: #a2a6b0; --line: #c9cbd1; --mark: #5c4a00;
-    --blue: #74c0fc; --green: #69db7c; --dot: #2a2c31; color-scheme: dark; }
+    --blue: #74c0fc; --green: #69db7c; --dot: #2a2c31; --h1: #74c0fc33; --h2: #b197fc33; --h3: #69db7c33; --h4: #ffd43b33; color-scheme: dark; }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; } /* panels set display:grid, which would otherwise override hidden */
 html, body { height: 100%; margin: 0; }
 body { background-color: var(--canvas); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px); background-size: 26px 26px;
   color: var(--ink); font: 16px/1.4 var(--hand); }
@@ -52,6 +54,41 @@ button:hover { background: var(--mark); }
 .empty { color: var(--muted); font-size: 15px; margin: 0; }
 .prompt { font-size: 13.5px; color: var(--muted); word-break: break-all; }
 #menu { display: none; }
+/* Discover board */
+.disc-link { font-weight: 700; border-color: var(--line); border-style: dashed; }
+@media (min-width: 1281px) { .shell.discover { grid-template-columns: 290px minmax(0, 1fr); } } /* no related column on Discover */
+#disc { overflow-y: auto; padding: 28px clamp(16px, 3vw, 44px) 64px; display: grid; gap: 44px; align-content: start; }
+.d-head h2 { font-size: clamp(2rem, 4.4vw, 3.1rem); line-height: 1.05; }
+.d-head h2 span { background: linear-gradient(transparent 60%, var(--mark) 60%, var(--mark) 92%, transparent 92%); }
+.d-head p, .d-meta { margin: 6px 0 0; color: var(--muted); font-size: 15.5px; max-width: 72ch; }
+.d-sec { display: grid; gap: 14px; }
+.d-sec h3 { margin: 0; font-size: clamp(1.4rem, 2.6vw, 1.8rem); }
+.d-meta { display: flex; gap: 6px 16px; flex-wrap: wrap; max-width: none; margin: 0; }
+.tiles, .picks { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.picks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.pick { border: 2px solid var(--line); border-radius: var(--wobble); padding: 14px 16px 16px; display: grid; gap: 8px; align-content: start; background-color: var(--canvas); min-width: 0; }
+.tiles .pick { background-image: repeating-linear-gradient(-41deg, var(--hatch, var(--h1)) 0 1.5px, transparent 1.5px 9px); }
+.tiles .pick:nth-child(4n+2) { --hatch: var(--h2); transform: rotate(.5deg); } .tiles .pick:nth-child(4n+3) { --hatch: var(--h3); }
+.tiles .pick:nth-child(4n) { --hatch: var(--h4); transform: rotate(-.5deg); } .tiles .pick:nth-child(4n+1) { transform: rotate(-.4deg); }
+.pick .t { font-weight: 700; font-size: 1.12rem; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
+.pick .t:hover { text-decoration: underline; }
+.pick .by { font-size: 14px; color: var(--muted); }
+.pick .abs { margin: 0; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.badge { font-size: 13.5px; border: 1.5px solid var(--line); border-radius: 999px; padding: 0 9px; background: var(--canvas); }
+.badge.up { background: var(--mark); } .badge.fresh { border-color: var(--green); color: var(--green); font-weight: 700; }
+.badge.done { background: var(--ink); color: var(--canvas); }
+.match { margin: 0; font-size: 14.5px; color: var(--muted); } .match b { color: var(--ink); }
+/* local sketching (serve.mjs only) */
+button.go { background: var(--mark); font-weight: 700; }
+button.go:disabled { opacity: .7; cursor: default; }
+.sketch-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.sketch-form input { font: inherit; color: var(--ink); background: var(--canvas); border: 2px solid var(--line); border-radius: var(--wobble); padding: 6px 14px; min-width: min(100%, 340px); flex: 1 1 340px; max-width: 520px; }
+.jobs { display: grid; gap: 8px; list-style: none; padding: 0; } .job.failed { color: #e03131; } .job.done { color: var(--green); }
+.confirm { display: grid; gap: 6px; margin-top: 6px; padding: 10px 14px 12px; border: 2px dashed var(--line); border-radius: var(--wobble); max-width: 640px; }
+.confirm select { font: inherit; color: var(--ink); background: var(--canvas); border: 2px solid var(--line); border-radius: 8px; padding: 2px 8px; }
+.est { font-size: 14.5px; color: var(--muted); }
+.job pre { white-space: pre-wrap; font-size: 12px; color: var(--muted); max-height: 9em; overflow: auto; margin: 4px 0 0; }
 .err { margin: 40px; font-size: 1.2rem; }
 @media (max-width: 1280px) {
   .shell { grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
@@ -77,9 +114,10 @@ button:hover { background: var(--mark); }
   <div id="menu"><button type="button" id="open" aria-controls="nav" aria-expanded="false">Papers</button><b id="cur"></b></div>
   <aside id="nav" aria-label="Papers by category">
     <div><h1><span>Paper Sketches</span></h1><p class="count" id="count"></p></div>
+    <a class="paper disc-link" href="#discover" data-id="discover">✎ Discover: what to sketch next</a>
     <nav id="cats"></nav>
   </aside>
-  <main><iframe id="view" title="Paper sketch"></iframe></main>
+  <main><iframe id="view" title="Paper sketch" hidden></iframe><div id="disc" hidden></div></main>
   <aside id="rel" aria-label="Related papers"></aside>
 </div>
 <script>
@@ -133,15 +171,166 @@ button:hover { background: var(--mark); }
         }) : h("p", { class: "empty" }, "No suggestions were saved for this paper.")));
   }
 
+  // ---- Discover: what to sketch next (discover.json is fetched daily by CI) ----
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  const ago = iso => { if (!iso) return ""; const d = Math.round((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+  const libId = id => id.replace("/", "_"); // old-style arXiv ids are stored as hep-th_9901001
+  let disc = null;
+  // ---- local sketching: only when served by paper-sketch/serve.mjs (GitHub Pages answers 404 here) ----
+  const local = await fetch("api/health", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => !!j?.local).catch(() => false);
+  let jobs = [], pollTimer = 0, models = [];
+  const mins = (a, b) => { const s = Math.max(0, Math.round(((b ? new Date(b) : Date.now()) - new Date(a)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const kTok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : Math.round(n / 1e3) + "k";
+  const api = (path, body) => fetch("api/" + path, { method: "POST", headers: { "content-type": "application/json", "x-paper-sketch": "1" }, body: JSON.stringify(body) })
+    .then(async r => ({ status: r.status, ...(await r.json().catch(() => ({}))) }));
+  async function requestSketch(id, note) {
+    note.textContent = "Sending…";
+    try {
+      const r = await api("sketch", { id });
+      note.textContent = r.status === 202 ? "Downloading and parsing (free, on your machine). You'll confirm in the queue before Claude starts."
+        : r.status === 409 ? "Already in your library." : (r.error || "Couldn't start the sketch.");
+    } catch { note.textContent = "The local server didn't answer. Is serve.mjs still running?"; }
+    poll();
+  }
+  // the confirm step: model picker + estimate, built once per job so polling doesn't reset the choice
+  function confirmBox(j) {
+    const ok = models.filter(m => m.ok);
+    if (!ok.length) return h("span", {}, models.some(m => m.ok === null) ? " checking which models your account can use…" : " no Claude model is available (is Claude Code signed in?)");
+    const sel = h("select", { "aria-label": "Model" }, ok.map(m => h("option", { value: m.id }, m.label)));
+    const info = h("span", { class: "est" }), msg = h("span", { class: "est" });
+    const show = () => { const m = ok.find(x => x.id === sel.value), e = j.estimates.find(x => x.model === sel.value);
+      info.textContent = `≈ ${kTok(e?.tokens || 0)} tokens processed (${e?.basis || "no estimate"}). ${m.weight}.`; };
+    sel.addEventListener("change", show); show();
+    const start = h("button", { type: "button", class: "go" }, "Start sketch"), cancel = h("button", { type: "button" }, "Cancel");
+    start.addEventListener("click", async () => { start.disabled = true; const r = await api("start", { id: j.id, model: sel.value }); if (r.status !== 202) { msg.textContent = r.error || "Couldn't start."; start.disabled = false; } poll(); });
+    cancel.addEventListener("click", async () => { await api("cancel", { id: j.id }); poll(); });
+    return h("div", { class: "confirm" }, h("span", {}, `Ready. The paper is ≈ ${kTok(j.paperTokens)} tokens.`), h("div", { class: "row" }, "Model:", sel, start, cancel), info, msg);
+  }
+  const ACTIVE = ["queued", "preparing", "ready", "starting", "writing"];
+  function jobLine(j) {
+    const open = Object.assign(h("a", { href: "#" + encodeURIComponent(j.id.replace("/", "_")) }, "open the sketch"),
+      { onclick: e => { e.preventDefault(); location.hash = j.id.replace("/", "_"); location.reload(); } });
+    const label = models.find(m => m.id === j.model)?.label || j.model;
+    switch (j.status) {
+      case "queued": return "waiting to download";
+      case "preparing": return `${j.phase || "preparing"}… ${mins(j.started)}`;
+      case "ready": return confirmBox(j);
+      case "starting": return `waiting for Claude (${label})`;
+      case "writing": return `${j.phase || "writing"} with ${label}… ${mins(j.writeStarted || j.started)}`;
+      case "done": return [`done: Claude took ${mins(j.writeStarted || j.started, j.finished)} with ${label} · used ${kTok(j.usage?.total || 0)} tokens (${kTok(j.usage?.output || 0)} written, ${j.usage?.turns || 0} turns) · `, open];
+      case "cancelled": return "cancelled";
+      default: return [j.error || "failed", j.tail ? h("pre", {}, j.tail) : null];
+    }
+  }
+  async function poll() {
+    clearTimeout(pollTimer);
+    try { jobs = await (await fetch("api/jobs", { cache: "no-store" })).json(); } catch { return; }
+    if (!models.length || models.some(m => m.ok === null)) models = await (await fetch("api/models", { cache: "no-store" })).json().catch(() => []);
+    const box = $("queue");
+    if (box) {
+      if (!jobs.length) box.replaceChildren();
+      else {
+        if (!box.querySelector("ul")) box.replaceChildren(h("h3", {}, "Sketch queue"), h("ul", { class: "jobs" }));
+        const ul = box.querySelector("ul");
+        jobs.slice().reverse().forEach(j => {
+          const key = j.id + ":" + j.queued, sig = j.status === "ready" ? "ready:" + models.filter(m => m.ok).length : null;
+          let li = ul.querySelector(`li[data-key="${CSS.escape(key)}"]`);
+          if (li && sig && li.dataset.sig === sig) return; // keep the confirm step (and the chosen model) as it is
+          const fresh = h("li", { class: "job " + j.status, "data-key": key, "data-sig": sig || "" }, h("b", {}, j.id), " ", jobLine(j));
+          li ? li.replaceWith(fresh) : ul.prepend(fresh);
+        });
+      }
+    }
+    document.querySelectorAll("[data-sketch]").forEach(b => {
+      const j = jobs.findLast(x => x.id === b.dataset.sketch);
+      if (j && ACTIVE.includes(j.status)) { b.disabled = true; b.textContent = j.status === "ready" ? "Confirm in the queue" : j.status === "writing" ? "Sketching…" : "Preparing…"; }
+      if (j?.status === "done") { b.disabled = true; b.textContent = "Sketched"; }
+    });
+    const busy = jobs.some(j => ["queued", "preparing", "starting", "writing"].includes(j.status)) || models.some(m => m.ok === null);
+    if (busy) pollTimer = setTimeout(poll, 4000);
+  }
+  async function discover() {
+    if (disc === null) {
+      try { disc = await (await fetch("discover.json", { cache: "no-cache" })).json(); } catch { disc = false; }
+    }
+    const box = $("disc");
+    if (!disc) { box.replaceChildren(h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "What to sketch next")),
+      h("p", {}, "Suggestions couldn't be loaded today. The daily refresh will try again; your library still works from the sidebar."))); return; }
+    // "new since your last visit": ids this browser hasn't been shown before
+    let seen; try { seen = new Set(JSON.parse(store.get("ps-seen") || "null")); } catch { seen = null; }
+    const firstVisit = !store.get("ps-seen");
+    const card = c => {
+      const prompt = "sketch this paper " + c.url, fresh = !firstVisit && seen && !seen.has(c.id);
+      let action;
+      if (c.sketched) action = h("a", { href: "#" + encodeURIComponent(libId(c.id)) }, "Open your sketch");
+      else if (local) {
+        const b = h("button", { type: "button", class: "go", "data-sketch": c.id }, "Sketch it"), note = h("span", { class: "prompt" });
+        b.addEventListener("click", () => requestSketch(c.id, note));
+        action = [b, note];
+      }
+      else { const b = h("button", { type: "button" }, "Copy prompt"); b.addEventListener("click", () => copyPrompt(b, prompt)); action = [b, h("span", { class: "prompt" }, prompt)]; }
+      return h("article", { class: "pick" },
+        h("div", { class: "badges" }, c.upvotes ? h("span", { class: "badge up", title: "Hugging Face upvotes" }, "▲ " + c.upvotes) : null,
+          c.stars ? h("span", { class: "badge", title: "GitHub stars" }, "★ " + c.stars.toLocaleString()) : null,
+          c.comments ? h("span", { class: "badge" }, c.comments + " comments") : null,
+          fresh ? h("span", { class: "badge fresh" }, "new since your last visit") : null, c.sketched ? h("span", { class: "badge done" }, "sketched") : null),
+        h("a", { class: "t", href: c.url, target: "_blank", rel: "noopener" }, c.title),
+        h("span", { class: "by" }, c.authors.join(", ") + (c.moreAuthors ? ` +${c.moreAuthors}` : "") + (c.categories?.length ? " · " + c.categories.slice(0, 2).join(", ") : "")),
+        c.abstract ? h("p", { class: "abs" }, c.abstract) : null,
+        c.matches?.length ? h("p", { class: "match" }, "matches your sketches: ", h("b", {}, c.matches.join(", "))) : null,
+        h("div", { class: "row" }, action));
+    };
+    const ids = [];
+    const sections = [];
+    if (disc.trending.length) {
+      disc.trending.forEach(c => ids.push(c.id));
+      sections.push(h("section", { class: "d-sec" }, h("h3", {}, "Trending this week"),
+        h("p", { class: "d-meta" }, "Most upvoted on Hugging Face Daily Papers" + (disc.followed ? ", only in the topics you follow" : disc.personal ? ", your categories first" : "")),
+        h("div", { class: "tiles" }, disc.trending.map(card))));
+    }
+    for (const c of disc.categories) {
+      c.picks.forEach(p => ids.push(p.id));
+      const meta = c.source === "new" ? `${c.counts.new} new · ${c.counts.cross} cross-listed in today's mailing` : "No mailing today: the most recent submissions";
+      sections.push(h("section", { class: "d-sec" }, h("h3", {}, (c.source === "new" ? "New in " : "Recent in ") + c.name),
+        h("p", { class: "d-meta" }, h("span", {}, meta), c.lastSketched ? h("span", {}, "you last sketched here " + ago(c.lastSketched)) : null,
+          h("a", { href: c.listUrl, target: "_blank", rel: "noopener" }, "See all on arXiv")),
+        c.picks.length ? h("div", { class: "picks" }, c.picks.map(card)) : h("p", { class: "empty" }, "Nothing could be fetched for this category today.")));
+    }
+    const topicsLine = h("p", { class: "d-meta" },
+      h("span", {}, (disc.followed ? "Following: " : "Showing: ") + (disc.topics || []).map(t => t.name).join(", ")),
+      disc.editUrl ? h("a", { href: disc.editUrl, target: "_blank", rel: "noopener" }, "Edit topics") : null);
+    const hint = disc.unfollowed?.length ? h("p", { class: "d-meta" },
+      "You also sketched in " + disc.unfollowed.map(u => u.name).join(", ") + ". Not followed, so no suggestions from there; add " + (disc.unfollowed.length > 1 ? "them" : "it") + " to interests.json to follow.") : null;
+    let form = null;
+    if (local) { // sketch any paper by link or id
+      const input = h("input", { id: "sketch-id", type: "text", placeholder: "arXiv link or id, e.g. 1706.03762", "aria-label": "arXiv link or id" });
+      const note = h("span", { class: "prompt" });
+      form = h("form", { class: "sketch-form" }, input, h("button", { type: "submit", class: "go" }, "Sketch it"), note);
+      form.addEventListener("submit", e => { e.preventDefault(); if (input.value.trim()) requestSketch(input.value.trim(), note); });
+    }
+    box.replaceChildren(h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "What to sketch next")),
+      h("p", {}, (disc.followed ? "Fresh papers from the topics you follow, ranked by how well they match what you've sketched. "
+        : disc.personal ? "Fresh papers from the categories you sketch, most recent first. List the topics you want in interests.json to choose them yourself. "
+        : "Sketch a paper or list topics in interests.json and these picks will follow them. Until then: the newest in four popular categories. ")
+        + `Updated ${ago(disc.updated)}.`), topicsLine, hint),
+      form, local ? h("div", { id: "queue", class: "d-sec" }) : null,
+      ...sections);
+    if (local) poll();
+    store.set("ps-seen", JSON.stringify([...new Set([...(seen || []), ...ids])].slice(-600)));
+  }
+
   function show() {
-    const want = decodeURIComponent(location.hash.slice(1)), p = byId[want] || papers[0];
-    if (!p) { $("view").replaceWith(h("p", { class: "err" }, "No papers yet. Sketch one, commit its JSON and push.")); return; }
+    const want = decodeURIComponent(location.hash.slice(1)), p = byId[want];
+    const home = !p; // empty hash, #discover or an unknown id: the Discover home page
+    $("view").hidden = home; $("disc").hidden = !home; $("rel").hidden = home;
+    document.querySelector(".shell").classList.toggle("discover", home);
+    document.querySelectorAll(".paper").forEach(a => a.dataset.id === (home ? "discover" : p.id) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    $("nav").classList.remove("open"); $("open").setAttribute("aria-expanded", "false");
+    if (home) { document.title = "Discover · Paper Sketches"; $("cur").textContent = "Discover"; discover(); return; }
     if ($("view").dataset.id !== p.id) { $("view").src = "papers/" + encodeURIComponent(p.id) + ".html"; $("view").dataset.id = p.id; }
-    document.querySelectorAll(".paper").forEach(a => a.dataset.id === p.id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     document.title = p.title + " · Paper Sketches";
     $("cur").textContent = p.title;
     related(p);
-    $("nav").classList.remove("open"); $("open").setAttribute("aria-expanded", "false");
   }
   $("open").addEventListener("click", () => { const o = $("nav").classList.toggle("open"); $("open").setAttribute("aria-expanded", String(o)); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") $("nav").classList.remove("open"); });

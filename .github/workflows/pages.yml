@@ -4,6 +4,8 @@ name: Deploy paper library
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 6 * * *" # daily refresh of the Discover page (arXiv mailings go out around 00:00 UTC)
   workflow_dispatch:
 
 permissions:
@@ -20,13 +22,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history: Discover orders categories by each paper's last commit date
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test the site builder
-        run: node tests/test-site.mjs
+      - name: Test
+        run: node tests/test-site.mjs && node tests/test-discover.mjs
       - name: Build the site
         run: node paper-sketch/build-site.mjs paper-sketches site
+      - name: Fetch Discover suggestions (never fails the deploy)
+        run: node paper-sketch/fetch-discover.mjs paper-sketches site/discover.json || echo "discover fetch failed; page shows a notice"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
