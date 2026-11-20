@@ -8,19 +8,19 @@ description: Turn a research paper (arXiv link, PDF URL, or local PDF) into an E
 Goal: the user understands the paper from the drawing, without reading it. Faithfulness beats prettiness: a drawing that misstates the paper is a failure even if it looks good.
 
 Files next to this skill:
-- `parse.py` + `.venv/` — local Docling parser: PDF → structured Markdown with tables, LaTeX equations and figure descriptions.
+- `parse.py` + `.venv/` — local Docling parser (open source): arXiv HTML or any PDF → structured Markdown with tables, LaTeX equations and figure captions; scanned PDFs go through OCR automatically.
 - `template.html` — the fixed page. Never edit it per paper.
 - `doodles.js` — the subject doodle library, inlined into the page by the build.
-- `build-site.mjs` + `library.html` — the library site: sidebar by category, the sketches, related papers.
+- `build-site.mjs` + `library.html` — the library site: sidebar by category with full-text search, the sketches, related papers, study cards (glossary terms and scoreboard numbers, spaced repetition in the browser), a map of the library (categories, terms one sketch defines and another uses, suggested next reads) and an A–Z of all glossary terms. A good glossary and scoreboard therefore also make good study cards.
 - `fetch-discover.mjs` + `discover-lib.mjs` + `categories.mjs` — the Discover home page data (arXiv RSS/API, Hugging Face).
-- `serve.mjs` — local library server (`node paper-sketch/serve.mjs`): serves the site and runs one-click sketches. It downloads and parses the PDF itself, waits for the user to confirm a model, then runs this skill headless (`claude -p`) with a fixed tool list; usage is logged to `.work/usage.jsonl` for estimates. In those runs the prompt says the paper is already parsed: read the given `paper.md` instead of steps 1–2, write the JSON, pass the build check, and never publish, commit or ask.
+- `serve.mjs` + `resolve.mjs` — local library server (`node paper-sketch/serve.mjs`): serves the site and runs one-click sketches, from an arXiv id or any paper link (arXiv, Hugging Face, Semantic Scholar and DOI links are looked up for an arXiv id or a free PDF; other links must lead to a PDF), or a PDF uploaded from the page (button or drag and drop; up to 100 MB, saved as `upload_<name>_<hash>`, sketched without url, categories or suggestions). It downloads and parses the PDF itself, waits for the user to confirm a model, then runs this skill headless (`claude -p`) with a fixed tool list; usage is logged to `.work/usage.jsonl` for estimates. In those runs the prompt says the paper is already parsed: read the given `paper.md` instead of steps 1–2, write the JSON, pass the build check, and never publish, commit or ask.
 - `build.mjs` — `node build.mjs <paper.json> <out.html>` validates and injects the JSON safely.
 
 ## 1. Get the PDF
 
 | Input | Action |
 |---|---|
-| `arxiv.org/abs/<id>` or `arxiv.org/pdf/<id>` (new ids like `1706.03762v7`, old ids like `hep-th/9901001`) | `curl -sL -o paper.pdf https://arxiv.org/pdf/<id>` |
+| `arxiv.org/abs/<id>` or `arxiv.org/pdf/<id>` (new ids like `1706.03762v7`, old ids like `hep-th/9901001`) | First arXiv's HTML version: `curl -sL -o paper.html https://arxiv.org/html/<id>`. If it is a real conversion (`grep -c ltx_document paper.html` is not 0), use it in step 2 instead of the PDF: it gives the exact text, LaTeX and tables in seconds. Otherwise `curl -sL -o paper.pdf https://arxiv.org/pdf/<id>` |
 | any other https PDF URL | `curl -sL -o paper.pdf <url>` |
 | local path | use it as is (quote it; spaces are fine) |
 
@@ -34,7 +34,7 @@ Run the bundled parser (Docling, fully local, no API or tokens spent on page ima
 ~/.claude/skills/paper-sketch/.venv/Scripts/python ~/.claude/skills/paper-sketch/parse.py paper.pdf paper.md
 ```
 
-(`.venv/bin/python` on macOS/Linux.) `paper.md` holds the body with headings, tables as Markdown tables and equations as `$$LaTeX$$`, then a `## Figures` section with each figure's page, caption, type and a description written by a small local vision model.
+(`.venv/bin/python` on macOS/Linux.) For arXiv's HTML, pass `paper.html` instead of `paper.pdf`: it takes seconds, and figure captions stay in the text where each figure sits, without descriptions. From a PDF (a few minutes on CPU; longer when a scanned PDF needs OCR), `paper.md` holds the body with headings, tables as Markdown tables and equations as `$LaTeX$`, then a `## Figures` section with each figure's page and caption. If the parser says it found almost no text, the PDF is empty, encrypted or unreadable: tell the user and stop.
 
 Run `wc -l paper.md`, then Read it with `offset`/`limit` in 2000-line chunks until the end. Do not open the PDF pages as images: that is what the parser is for.
 
@@ -42,10 +42,10 @@ If `.venv` is missing, recreate it: `py -3.12 -m venv .venv` in the skill folder
 
 Do not stop at the conclusion: appendices often hold the training details and extra results. While reading, note section numbers, every reported number with its baseline, and every term a newcomer would not know.
 
-**Figure descriptions are hints, not facts.** The local vision model is small: it gets the kind of figure and its rough content right, but can misread values and labels. Use a description only where the caption or the paper's text supports it; when they disagree, the text wins. Never take a number from a description unless the text or a table confirms it.
+**Figures are not described** (a small local vision model did that once, but it was mostly noise and took three quarters of the parse time). Take a figure's content from its caption and from what the text says about it. If the parser notes the text came from OCR, check numbers against each other before using them.
 
 **Figures and tables are knowledge, not pictures.** For every figure and table, write down what it adds beyond the text, with its number:
-- **Charts:** the trend and the comparison it shows (which method wins, by how much, where lines cross, where it saturates), from the description checked against caption and text. Approximate values only when confirmed, marked "≈".
+- **Charts:** the trend and the comparison it shows (which method wins, by how much, where lines cross, where it saturates), from the caption and the text that discusses it. Approximate values only when confirmed, marked "≈".
 - **Diagrams** (architectures, pipelines): the components and how they connect. These usually become a panel `flow`.
 - **Tables:** the rows and columns that carry a claim, including results the prose doesn't mention.
 - **Qualitative examples** (attention maps, samples): what they demonstrate, in one line.

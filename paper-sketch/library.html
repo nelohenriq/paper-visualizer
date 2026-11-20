@@ -20,6 +20,9 @@
   :root { --canvas: #121212; --panel: #18191b; --ink: #e3e3e8; --muted: #a2a6b0; --line: #c9cbd1; --mark: #5c4a00;
     --blue: #74c0fc; --green: #69db7c; --dot: #2a2c31; --h1: #74c0fc33; --h2: #b197fc33; --h3: #69db7c33; --h4: #ffd43b33; color-scheme: dark; }
 }
+:root { --card: #fffef9; --rule: #74c0fc55; --margin: #ff8787; } /* study index cards */
+@media (prefers-color-scheme: dark) { :root { --card: #1d1e21; --rule: #74c0fc3a; --margin: #ff878799; } }
+@media (prefers-reduced-motion: reduce) { .flash.turn { animation: none; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* panels set display:grid, which would otherwise override hidden */
 html, body { height: 100%; margin: 0; }
@@ -29,6 +32,7 @@ body { background-color: var(--canvas); background-image: radial-gradient(var(--
 aside { overflow-y: auto; padding: 22px 18px 40px; display: grid; gap: 18px; align-content: start; }
 #nav { background: var(--panel); border-right: 2px solid var(--line); }
 #rel { border-left: 2px dashed var(--line); }
+#rel > a { align-self: start; }
 main { min-width: 0; display: grid; }
 iframe { width: 100%; height: 100%; border: 0; background: var(--canvas); }
 h1 { margin: 0; font-size: 1.9rem; line-height: 1.05; }
@@ -83,13 +87,90 @@ button:hover { background: var(--mark); }
 button.go { background: var(--mark); font-weight: 700; }
 button.go:disabled { opacity: .7; cursor: default; }
 .sketch-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.sketch-form .or { color: var(--muted); font-size: 14.5px; }
+body.dropping main { outline: 3px dashed var(--blue); outline-offset: -10px; } /* a PDF is being dragged over the page */
 .sketch-form input { font: inherit; color: var(--ink); background: var(--canvas); border: 2px solid var(--line); border-radius: var(--wobble); padding: 6px 14px; min-width: min(100%, 340px); flex: 1 1 340px; max-width: 520px; }
 .jobs { display: grid; gap: 8px; list-style: none; padding: 0; } .job.failed { color: #e03131; } .job.done { color: var(--green); }
 .confirm { display: grid; gap: 6px; margin-top: 6px; padding: 10px 14px 12px; border: 2px dashed var(--line); border-radius: var(--wobble); max-width: 640px; }
 .confirm select { font: inherit; color: var(--ink); background: var(--canvas); border: 2px solid var(--line); border-radius: 8px; padding: 2px 8px; }
 .est { font-size: 14.5px; color: var(--muted); }
+/* waiting panel under a job */
+.wait:empty { display: none; }
+.wait { display: grid; gap: 8px; margin: 8px 0 4px; padding: 10px 14px 12px; border: 2px dashed var(--line); border-radius: var(--wobble); max-width: 760px; color: var(--ink); }
+.bar { height: 16px; border: 2px solid var(--line); border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: repeating-linear-gradient(-41deg, var(--blue) 0 2px, transparent 2px 8px); transition: width 1s linear; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 14.5px; color: var(--muted); }
+.steps li::before { content: "✓ "; color: var(--green); } .steps li.now { color: var(--ink); font-weight: 700; } .steps li.now::before { content: "✎ "; color: var(--blue); }
+.steps .at { display: inline-block; min-width: 3.2em; font-weight: 400; color: var(--muted); }
+.glance summary { font-size: 1rem; }
+.glance h4 { margin: 10px 0 4px; font-size: 1rem; }
+.glance .abs-full { margin: 8px 0 0; max-width: 72ch; }
+.outline, .caps { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 14.5px; }
+.outline .l3 { padding-left: 1.2em; color: var(--muted); } .outline .l4 { padding-left: 2.4em; color: var(--muted); }
+.caps li { color: var(--muted); max-width: 72ch; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 .job pre { white-space: pre-wrap; font-size: 12px; color: var(--muted); max-height: 9em; overflow: auto; margin: 4px 0 0; }
 .err { margin: 40px; font-size: 1.2rem; }
+/* search */
+#q { font: inherit; color: var(--ink); background: var(--canvas); border: 2px solid var(--line); border-radius: var(--wobble); padding: 6px 12px; width: 100%; }
+.views { display: grid; gap: 4px; }
+.hit { display: block; font-size: 13.5px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+mark { background: var(--mark); color: inherit; }
+#due:not(:empty) { font-size: 13px; border: 1.5px solid var(--line); border-radius: 999px; padding: 0 7px; margin-left: 4px; background: var(--mark); }
+/* views in the main column: Discover, study, map, terms */
+#pane { overflow: hidden auto; padding: 28px clamp(16px, 3vw, 44px) 64px; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 32px; align-content: start; }
+#pane select { font: inherit; color: var(--ink); background: var(--canvas); border: 2px solid var(--line); border-radius: 8px; padding: 2px 8px; max-width: 100%; }
+/* study: an index card (ruled lines, red margin) over a deck */
+.desk { display: grid; gap: 22px; justify-items: start; }
+.deck { position: relative; width: min(100%, 640px); rotate: -.5deg; isolation: isolate; }
+.under { position: absolute; inset: 0; border: 2px solid var(--line); border-radius: 6px 10px 8px 12px; background: var(--card); z-index: -1; }
+.under:first-child { rotate: 4deg; translate: 12px 10px; } .under:nth-child(2) { rotate: 2.2deg; translate: 6px 5px; }
+.flash { position: relative; min-height: 290px; padding: 30px 26px 26px 70px; display: grid; gap: 10px; align-content: start;
+  border: 2px solid var(--line); border-radius: 6px 10px 8px 12px;
+  background-color: var(--card); background-image: linear-gradient(90deg, transparent 50px, var(--margin) 50px 52px, transparent 52px),
+    repeating-linear-gradient(transparent 0 31px, var(--rule) 31px 32.5px); background-position: 0 0, 0 26px; }
+.flash .kind { font-size: 14px; color: var(--muted); }
+.flash .ask { font-size: clamp(1.5rem, 3.4vw, 2.1rem); font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.flash .q { color: var(--muted); }
+.flash .ans { font-size: 1.15rem; } .flash .big { font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 700; line-height: 1; }
+.flash .from { font-size: 14px; color: var(--muted); margin-top: auto; padding-top: 14px; }
+.flash.turn { animation: turn .26s ease-out; } @keyframes turn { from { transform: perspective(900px) rotateX(70deg); opacity: .3; } }
+.answers { display: flex; gap: 12px; flex-wrap: wrap; } .answers button { font-size: 1.05rem; padding: 4px 18px; }
+kbd { font: inherit; font-size: 13px; border: 1.5px solid var(--muted); border-radius: 5px; padding: 0 5px; margin-left: 6px; color: var(--muted); }
+.piles { display: flex; gap: 14px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.pile { display: grid; justify-items: center; gap: 4px; font-size: 14px; color: var(--muted); }
+.pile b { display: grid; place-items: center; width: 54px; height: 38px; font-size: 1.15rem; color: var(--ink); background: var(--card);
+  border: 2px solid var(--line); border-radius: 4px 7px 5px 6px; box-shadow: 3px 3px 0 -1px var(--card), 3px 3px 0 1px var(--line); }
+.pile.empty-pile b { box-shadow: none; color: var(--muted); border-style: dashed; }
+/* map */
+.mapwrap { overflow: auto hidden;border: 2px dashed var(--line); border-radius: var(--wobble); background: var(--canvas); }
+.mapwrap svg { display: block; width: 100%; min-width: 640px; height: auto; font-family: var(--hand); }
+.mapwrap a:hover .lbl, .mapwrap a:focus .lbl { text-decoration: underline; }
+.mapwrap .ghost { cursor: copy; } .mapwrap .asked { opacity: .45; }
+/* shared terms: the map fades except the chosen pair; the side panel holds that pair's small terms map */
+.mapgrid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.mapgrid.open { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
+.mapwrap svg > * { transition: opacity .2s; } .mapwrap svg.focus > :not(.hot) { opacity: .12; }
+.mapwrap .pill:hover .lbl, .mapwrap a:focus-visible .pill .lbl { text-decoration: underline; }
+.termpanel:empty { display: none; }
+.termpanel { position: sticky; top: 0; display: grid; gap: 8px; padding: 12px 14px 14px; border: 2px solid var(--green); border-radius: var(--wobble); background: var(--canvas); }
+.termpanel svg { width: 100%; height: auto; font-family: var(--hand); }
+.termpanel .chip { cursor: pointer; } .termpanel .chip.on .lbl, .termpanel a.on .lbl { font-weight: 700; }
+.termpanel a.on .chip > g > path:first-child, .termpanel a.on .chip > rect { fill: var(--mark); } /* rough.js draws the fill first */
+.tp-head { display: flex; justify-content: space-between; align-items: center; } .tp-head h3 { margin: 0; font-size: 1.3rem; }
+.tp-head .close { font-size: 1.2rem; line-height: 1; padding: 2px 10px; }
+.termdetail { display: grid; gap: 6px; border-top: 2px dashed var(--line); padding-top: 8px; }
+.termdetail h4 { margin: 0; font-size: 1.15rem; } .termdetail p { margin: 0; }
+.termdetail small { display: block; color: var(--muted); font-size: 13.5px; } .termdetail .uses { color: var(--muted); font-size: 14.5px; }
+dt.hl { background: var(--mark); display: inline-block; padding: 0 6px; }
+@media (max-width: 1100px) { .mapgrid.open { grid-template-columns: minmax(0, 1fr); } .termpanel { position: static; } }
+@media (prefers-reduced-motion: reduce) { .mapwrap svg > * { transition: none; } }
+.legend { display: flex; gap: 8px 20px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 14.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 26px; height: 15px; vertical-align: -2px; margin-right: 6px; border: 2px solid var(--line); border-radius: 4px; }
+/* terms */
+.letter { display: grid; gap: 10px; } .letter h3 { margin: 0; font-size: 1.6rem; }
+dl { margin: 0; display: grid; gap: 14px; } dt { font-weight: 700; font-size: 1.1rem; } dd { margin: 2px 0 0 18px; max-width: 72ch; }
+dd small { display: block; color: var(--muted); font-size: 14px; }
 @media (max-width: 1280px) {
   .shell { grid-template-columns: 270px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   main { grid-row: 1; grid-column: 2; }
@@ -114,12 +195,20 @@ button.go:disabled { opacity: .7; cursor: default; }
   <div id="menu"><button type="button" id="open" aria-controls="nav" aria-expanded="false">Papers</button><b id="cur"></b></div>
   <aside id="nav" aria-label="Papers by category">
     <div><h1><span>Paper Sketches</span></h1><p class="count" id="count"></p></div>
-    <a class="paper disc-link" href="#discover" data-id="discover">✎ Discover: what to sketch next</a>
+    <input id="q" type="search" placeholder="Search your sketches  ( / )" aria-label="Search your sketches" autocomplete="off">
+    <nav class="views" aria-label="Views">
+      <a class="paper disc-link" href="#discover" data-id="discover">✎ Discover: what to sketch next</a>
+      <a class="paper" href="#study" data-id="study">Study cards<span id="due"></span></a>
+      <a class="paper" href="#map" data-id="map">Map of your library</a>
+      <a class="paper" href="#terms" data-id="terms">All terms, A to Z</a>
+    </nav>
+    <p class="count" id="hits" hidden></p>
     <nav id="cats"></nav>
   </aside>
-  <main><iframe id="view" title="Paper sketch" hidden></iframe><div id="disc" hidden></div></main>
+  <main><iframe id="view" title="Paper sketch" hidden></iframe><div id="disc" hidden></div><div id="pane" hidden></div></main>
   <aside id="rel" aria-label="Related papers"></aside>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
 <script>
 (async function () {
   "use strict";
@@ -157,7 +246,9 @@ button.go:disabled { opacity: .7; cursor: default; }
 
   function related(p) {
     const lib1 = p.related.map(id => byId[id]).filter(Boolean);
+    const n = p.glossary.length + p.scoreboard.length;
     $("rel").replaceChildren(
+      ...(n ? [h("a", { class: "paper disc-link", href: "#study/" + encodeURIComponent(p.id) }, `Study this paper: ${n} cards`)] : []),
       h("section", { style: "display:grid;gap:10px;align-content:start" }, h("h2", {}, "In your library"),
         lib1.length ? lib1.map(r => h("div", { class: "card" }, h("a", { class: "t", href: "#" + encodeURIComponent(r.id) }, r.title), h("p", {}, r.tldr)))
           : h("p", { class: "empty" }, papers.length === 1 ? "This is your only paper so far. Sketch more and related ones will show up here."
@@ -175,6 +266,9 @@ button.go:disabled { opacity: .7; cursor: default; }
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
   const ago = iso => { if (!iso) return ""; const d = Math.round((Date.now() - new Date(iso)) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
   const libId = id => id.replace("/", "_"); // old-style arXiv ids are stored as hep-th_9901001
+  // the sketch file a suggestion link would become (same names as resolve.mjs)
+  const sketchIdOf = url => { const a = /arxiv\.org\/abs\/(.+?)(?:v\d+)?$/.exec(url); if (a) return libId(a[1]);
+    const s2 = /semanticscholar\.org\/paper\/(?:[^/]+\/)?([0-9a-f]{40})/.exec(url); return s2 ? "s2_" + s2[1].slice(0, 12) : null; };
   let disc = null;
   // ---- local sketching: only when served by paper-sketch/serve.mjs (GitHub Pages answers 404 here) ----
   const local = await fetch("api/health", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => !!j?.local).catch(() => false);
@@ -187,10 +281,45 @@ button.go:disabled { opacity: .7; cursor: default; }
     note.textContent = "Sending…";
     try {
       const r = await api("sketch", { id });
-      note.textContent = r.status === 202 ? "Downloading and parsing (free, on your machine). You'll confirm in the queue before Claude starts."
+      note.textContent = r.status === 202 ? "Getting the PDF and parsing it (free, on your machine). You'll confirm in the queue before Claude starts."
         : r.status === 409 ? "Already in your library." : (r.error || "Couldn't start the sketch.");
     } catch { note.textContent = "The local server didn't answer. Is serve.mjs still running?"; }
     poll();
+  }
+  async function uploadPdf(file, note) {
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { note.textContent = `${file.name} is not a PDF.`; return; }
+    if (file.size > 100e6) { note.textContent = `${file.name} is over 100 MB.`; return; }
+    note.textContent = `Uploading ${file.name}…`;
+    try {
+      const r = await fetch("api/upload", { method: "POST", body: file,
+        headers: { "content-type": "application/pdf", "x-paper-sketch": "1", "x-filename": encodeURIComponent(file.name) } });
+      const j = await r.json().catch(() => ({}));
+      note.textContent = r.status === 202 ? `Parsing ${file.name} (free, on your machine; a few minutes). You'll confirm in the queue before Claude starts.`
+        : r.status === 409 ? "This PDF is already in your library." : (j.error || "Couldn't upload the PDF.");
+    } catch { note.textContent = "The local server didn't answer. Is serve.mjs still running?"; }
+    poll();
+  }
+  // dropping a PDF anywhere on the library uploads it and shows the queue on Discover
+  if (local) {
+    const hasFile = e => [...(e.dataTransfer?.types || [])].includes("Files");
+    const noteBox = async () => { // Discover draws its form after fetching its data
+      for (let i = 0; i < 50 && !document.querySelector("#disc .sketch-form .prompt"); i++) await new Promise(r => setTimeout(r, 100));
+      return document.querySelector("#disc .sketch-form .prompt") || h("span");
+    };
+    const listen = w => { // the page, and each sketch's frame (same origin), so a drop never just opens the PDF
+      w.addEventListener("dragover", e => { if (hasFile(e)) { e.preventDefault(); document.body.classList.add("dropping"); } });
+      w.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
+      w.addEventListener("drop", async e => {
+        if (!hasFile(e)) return;
+        e.preventDefault(); document.body.classList.remove("dropping");
+        const f = e.dataTransfer.files[0]; if (!f) return;
+        if (location.hash !== "#discover") // let Discover redraw first, or the message lands in the form it replaces
+          await new Promise(r => { addEventListener("hashchange", () => setTimeout(r), { once: true }); location.hash = "discover"; });
+        uploadPdf(f, await noteBox());
+      });
+    };
+    listen(window);
+    $("view").addEventListener("load", () => { try { listen($("view").contentWindow); } catch {} });
   }
   // the confirm step: model picker + estimate, built once per job so polling doesn't reset the choice
   function confirmBox(j) {
@@ -199,10 +328,13 @@ button.go:disabled { opacity: .7; cursor: default; }
     const sel = h("select", { "aria-label": "Model" }, ok.map(m => h("option", { value: m.id }, m.label)));
     const info = h("span", { class: "est" }), msg = h("span", { class: "est" });
     const show = () => { const m = ok.find(x => x.id === sel.value), e = j.estimates.find(x => x.model === sel.value);
-      info.textContent = `≈ ${kTok(e?.tokens || 0)} tokens processed (${e?.basis || "no estimate"}). ${m.weight}.`; };
+      const range = e && e.low !== e.high ? `likely ${kTok(e.low)}–${kTok(e.high)}, ` : "";
+      info.textContent = `≈ ${kTok(e?.tokens || 0)} tokens processed (${range}${e?.basis || "no estimate"}). ${m.weight}.`; };
     sel.addEventListener("change", show); show();
     const start = h("button", { type: "button", class: "go" }, "Start sketch"), cancel = h("button", { type: "button" }, "Cancel");
-    start.addEventListener("click", async () => { start.disabled = true; const r = await api("start", { id: j.id, model: sel.value }); if (r.status !== 202) { msg.textContent = r.error || "Couldn't start."; start.disabled = false; } poll(); });
+    start.addEventListener("click", async () => { start.disabled = true;
+      if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); // to say when it's done, if you're elsewhere
+      const r = await api("start", { id: j.id, model: sel.value }); if (r.status !== 202) { msg.textContent = r.error || "Couldn't start."; start.disabled = false; } poll(); });
     cancel.addEventListener("click", async () => { await api("cancel", { id: j.id }); poll(); });
     return h("div", { class: "confirm" }, h("span", {}, `Ready. The paper is ≈ ${kTok(j.paperTokens)} tokens.`), h("div", { class: "row" }, "Model:", sel, start, cancel), info, msg);
   }
@@ -213,34 +345,87 @@ button.go:disabled { opacity: .7; cursor: default; }
     const label = models.find(m => m.id === j.model)?.label || j.model;
     switch (j.status) {
       case "queued": return "waiting to download";
-      case "preparing": return `${j.phase || "preparing"}… ${mins(j.started)}`;
+      case "preparing": return [`${j.phase || "preparing"}… `, since(j.started)];
       case "ready": return confirmBox(j);
       case "starting": return `waiting for Claude (${label})`;
-      case "writing": return `${j.phase || "writing"} with ${label}… ${mins(j.writeStarted || j.started)}`;
+      case "writing": return [`Claude (${label}) is sketching it: `, since(j.writeStarted || j.started)];
       case "done": return [`done: Claude took ${mins(j.writeStarted || j.started, j.finished)} with ${label} · used ${kTok(j.usage?.total || 0)} tokens (${kTok(j.usage?.output || 0)} written, ${j.usage?.turns || 0} turns) · `, open];
       case "cancelled": return "cancelled";
       default: return [j.error || "failed", j.tail ? h("pre", {}, j.tail) : null];
     }
   }
+  // ---- waiting: a live clock, Claude's steps, the paper at a glance, and a ping when it's done ----
+  const since = iso => h("span", { "data-since": iso }, mins(iso)); // ticks every second, see below
+  setInterval(() => document.querySelectorAll("[data-since]").forEach(el => {
+    const s = (Date.now() - new Date(el.dataset.since)) / 1000;
+    if (el.dataset.expect) el.style.width = Math.min(97, 100 * s / el.dataset.expect) + "%";
+    else el.textContent = mins(el.dataset.since);
+  }), 1000);
+  function glance(p) { // what the parsed paper is about: free, read from the parser's output
+    if (!p) return [h("p", { class: "empty" }, "The parsed paper couldn't be read.")];
+    return [p.abstract ? h("p", { class: "abs-full" }, p.abstract) : null,
+      p.outline.length ? h("div", {}, h("h4", {}, "What's inside"), h("ul", { class: "outline" }, p.outline.map(o => h("li", { class: "l" + Math.min(o.level, 4) }, o.text)))) : null,
+      p.captions.length ? h("div", {}, h("h4", {}, "Figures and tables"), h("ul", { class: "caps" }, p.captions.map(c => h("li", {}, c)))) : null].filter(Boolean);
+  }
+  function waitPanel(j, box) {
+    if (!["ready", "starting", "writing"].includes(j.status)) return box.replaceChildren();
+    if (!box.firstChild) {
+      const g = h("details", { class: "glance" }, h("summary", {}, "While you wait: the paper at a glance"), h("p", { class: "est" }, "Loading…"));
+      fetch("api/preview?id=" + encodeURIComponent(j.id), { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(p => g.replaceChildren(g.firstChild, ...glance(p)));
+      box.append(h("div", { class: "live" }), g);
+    }
+    const g = box.querySelector(".glance");
+    if (j.status === "writing" && !g.dataset.opened) { g.open = true; g.dataset.opened = "1"; } // opens once; your choice after that
+    const live = box.querySelector(".live");
+    if (j.status !== "writing") return live.replaceChildren();
+    const start = j.writeStarted || j.started, steps = (j.steps || []).slice(-6), t0 = new Date(start);
+    live.replaceChildren(
+      j.expectSeconds ? h("div", { class: "bar", role: "img", "aria-label": `usually about ${Math.max(1, Math.round(j.expectSeconds / 60))} minutes` },
+        h("i", { "data-since": start, "data-expect": j.expectSeconds, style: `width:${Math.min(97, 100 * (Date.now() - t0) / 1000 / j.expectSeconds)}%` })) : null,
+      h("p", { class: "est" }, j.expectSeconds
+        ? ((Date.now() - t0) / 1000 > j.expectSeconds ? "Taking longer than usual for a paper this size; still working."
+          : `Usually about ${Math.max(1, Math.round(j.expectSeconds / 60))} min for a paper this size, from your past sketches.`)
+        : "No timing yet: this run sets the estimate for the next ones."),
+      h("ol", { class: "steps", "aria-live": "polite" }, steps.map((s, i) => h("li", { class: i === steps.length - 1 ? "now" : "" },
+        h("span", { class: "at" }, mins(start, s.at)), " ", s.text, i === steps.length - 1 ? "…" : ""))));
+  }
+  let pinged = null; // the page title from before the ping
+  const lastStatus = new Map(); // job key → status at the previous poll; nothing pings on the first poll after a reload
+  function ping(j, ok) {
+    const name = j.title || j.id;
+    pinged ??= document.title; document.title = (ok ? "✓ Sketched: " : "✗ Sketch failed: ") + name;
+    if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+      const n = new Notification(ok ? "Your sketch is ready" : "The sketch failed", { body: name });
+      n.onclick = () => { focus(); if (ok) { location.hash = libId(j.id); location.reload(); } };
+    }
+  }
+  const unping = () => { if (pinged !== null && !document.hidden) { document.title = pinged; pinged = null; } };
+  addEventListener("focus", unping); document.addEventListener("visibilitychange", unping);
   async function poll() {
     clearTimeout(pollTimer);
     try { jobs = await (await fetch("api/jobs", { cache: "no-store" })).json(); } catch { return; }
     if (!models.length || models.some(m => m.ok === null)) models = await (await fetch("api/models", { cache: "no-store" })).json().catch(() => []);
-    const box = $("queue");
-    if (box) {
-      if (!jobs.length) box.replaceChildren();
-      else {
-        if (!box.querySelector("ul")) box.replaceChildren(h("h3", {}, "Sketch queue"), h("ul", { class: "jobs" }));
-        const ul = box.querySelector("ul");
-        jobs.slice().reverse().forEach(j => {
-          const key = j.id + ":" + j.queued, sig = j.status === "ready" ? "ready:" + models.filter(m => m.ok).length : null;
-          let li = ul.querySelector(`li[data-key="${CSS.escape(key)}"]`);
-          if (li && sig && li.dataset.sig === sig) return; // keep the confirm step (and the chosen model) as it is
-          const fresh = h("li", { class: "job " + j.status, "data-key": key, "data-sig": sig || "" }, h("b", {}, j.id), " ", jobLine(j));
-          li ? li.replaceWith(fresh) : ul.prepend(fresh);
-        });
-      }
+    for (const j of jobs) {
+      const prev = lastStatus.get(j.key); lastStatus.set(j.key, j.status);
+      if (["starting", "writing"].includes(prev) && ["done", "failed"].includes(j.status)) ping(j, j.status === "done");
     }
+    document.querySelectorAll(".queue").forEach(box => { // on Discover and on the map
+      if (!jobs.length) return box.replaceChildren();
+      if (!box.querySelector("ul")) box.replaceChildren(h("h3", {}, "Sketch queue"), h("ul", { class: "jobs" }));
+      const ul = box.querySelector("ul");
+      jobs.slice().reverse().forEach(j => {
+        const key = j.key, sig = j.status === "ready" ? "ready:" + models.filter(m => m.ok).length : "";
+        let li = ul.querySelector(`li[data-key="${CSS.escape(key)}"]`);
+        if (!li) { li = h("li", { "data-key": key }, h("b", {}, ""), " ", h("span", { class: "line" }), h("div", { class: "wait" })); ul.prepend(li); }
+        li.className = "job " + j.status;
+        li.firstChild.textContent = j.title || j.id;
+        if (!(sig && li.dataset.sig === sig)) // keep the confirm step (and the chosen model) as it is
+          li.querySelector(".line").replaceChildren(...[].concat(jobLine(j)).filter(x => x != null));
+        li.dataset.sig = sig;
+        waitPanel(j, li.querySelector(".wait"));
+      });
+    });
     document.querySelectorAll("[data-sketch]").forEach(b => {
       const j = jobs.findLast(x => x.id === b.dataset.sketch);
       if (j && ACTIVE.includes(j.status)) { b.disabled = true; b.textContent = j.status === "ready" ? "Confirm in the queue" : j.status === "writing" ? "Sketching…" : "Preparing…"; }
@@ -275,7 +460,7 @@ button.go:disabled { opacity: .7; cursor: default; }
           c.comments ? h("span", { class: "badge" }, c.comments + " comments") : null,
           fresh ? h("span", { class: "badge fresh" }, "new since your last visit") : null, c.sketched ? h("span", { class: "badge done" }, "sketched") : null),
         h("a", { class: "t", href: c.url, target: "_blank", rel: "noopener" }, c.title),
-        h("span", { class: "by" }, c.authors.join(", ") + (c.moreAuthors ? ` +${c.moreAuthors}` : "") + (c.categories?.length ? " · " + c.categories.slice(0, 2).join(", ") : "")),
+        h("span", { class: "by" }, c.authors.join(", ") + (c.moreAuthors ? ` +${c.moreAuthors}` : "") + (c.categories?.length ? " · " + c.categories.join(", ") : "")),
         c.abstract ? h("p", { class: "abs" }, c.abstract) : null,
         c.matches?.length ? h("p", { class: "match" }, "matches your sketches: ", h("b", {}, c.matches.join(", "))) : null,
         h("div", { class: "row" }, action));
@@ -303,9 +488,13 @@ button.go:disabled { opacity: .7; cursor: default; }
       "You also sketched in " + disc.unfollowed.map(u => u.name).join(", ") + ". Not followed, so no suggestions from there; add " + (disc.unfollowed.length > 1 ? "them" : "it") + " to interests.json to follow.") : null;
     let form = null;
     if (local) { // sketch any paper by link or id
-      const input = h("input", { id: "sketch-id", type: "text", placeholder: "arXiv link or id, e.g. 1706.03762", "aria-label": "arXiv link or id" });
+      const input = h("input", { id: "sketch-id", type: "text", placeholder: "arXiv id, or a paper link: arXiv, Semantic Scholar, DOI, PDF", "aria-label": "arXiv id or paper link" });
       const note = h("span", { class: "prompt" });
-      form = h("form", { class: "sketch-form" }, input, h("button", { type: "submit", class: "go" }, "Sketch it"), note);
+      const file = h("input", { type: "file", accept: "application/pdf,.pdf", hidden: "" }), pick = h("button", { type: "button" }, "Upload a PDF");
+      pick.addEventListener("click", () => file.click());
+      file.addEventListener("change", () => { if (file.files[0]) uploadPdf(file.files[0], note); file.value = ""; });
+      form = h("form", { class: "sketch-form" }, input, h("button", { type: "submit", class: "go" }, "Sketch it"),
+        h("span", { class: "or" }, "or"), pick, file, h("span", { class: "or" }, "(or drop one anywhere)"), note);
       form.addEventListener("submit", e => { e.preventDefault(); if (input.value.trim()) requestSketch(input.value.trim(), note); });
     }
     box.replaceChildren(h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "What to sketch next")),
@@ -313,19 +502,299 @@ button.go:disabled { opacity: .7; cursor: default; }
         : disc.personal ? "Fresh papers from the categories you sketch, most recent first. List the topics you want in interests.json to choose them yourself. "
         : "Sketch a paper or list topics in interests.json and these picks will follow them. Until then: the newest in four popular categories. ")
         + `Updated ${ago(disc.updated)}.`), topicsLine, hint),
-      ...[form, local ? h("div", { id: "queue", class: "d-sec" }) : null].filter(Boolean), // replaceChildren would print null as text
+      ...[form, local ? h("div", { class: "queue d-sec" }) : null].filter(Boolean), // replaceChildren would print null as text
       ...sections);
     if (local) poll();
     store.set("ps-seen", JSON.stringify([...new Set([...(seen || []), ...ids])].slice(-600)));
   }
 
+  // ---- search: every word must appear somewhere in the sketch; the sidebar shows where ----
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function snippet(text, words) {
+    const lines = text.split("\n"), low = lines.map(l => l.toLowerCase());
+    let i = low.findIndex(l => words.every(w => l.includes(w)));
+    if (i < 0) i = low.findIndex(l => l.includes(words[0]));
+    if (i <= 0) return null; // line 0 is the title, already visible
+    const at = Math.max(0, low[i].indexOf(words.find(w => low[i].includes(w))) - 40);
+    const s = (at ? "…" : "") + lines[i].slice(at, at + 110) + (lines[i].length > at + 110 ? "…" : "");
+    return h("small", { class: "hit" }, s.split(new RegExp(`(${words.map(esc).join("|")})`, "gi")).map((part, k) => k % 2 ? h("mark", {}, part) : part));
+  }
+  function search() {
+    const q = $("q").value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), found = new Set();
+    document.querySelectorAll("#cats li").forEach(li => {
+      const a = li.firstChild, p = byId[a.dataset.id], ok = words.every(w => p.text.toLowerCase().includes(w));
+      li.hidden = !ok; a.querySelector(".hit")?.remove();
+      if (ok && words.length) { found.add(p.id); const s = snippet(p.text, words); if (s) a.append(s); }
+    });
+    document.querySelectorAll("#cats details").forEach(d => { d.hidden = !d.querySelector("li:not([hidden])"); if (words.length) d.open = true; });
+    $("hits").hidden = !words.length;
+    $("hits").textContent = !found.size ? `No sketch mentions “${q}”.` : `${found.size} of ${papers.length} ${papers.length === 1 ? "paper" : "papers"} match`;
+  }
+  $("q").addEventListener("input", search);
+  $("q").addEventListener("keydown", e => { if (e.key === "Escape") { $("q").value = ""; search(); } });
+  const typing = e => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  document.addEventListener("keydown", e => { if (e.key === "/" && !typing(e)) { e.preventDefault(); $("nav").classList.add("open"); $("q").focus(); } });
+
+  // ---- study cards: glossary terms and headline numbers, Leitner boxes kept in this browser ----
+  const BOX_DAYS = [0, 1, 3, 7, 21], PILES = ["New", "Learning", "1 day", "3 days", "1 week", "3 weeks"];
+  const loadStudy = () => { try { return JSON.parse(store.get("ps-study") || "{}") || {}; } catch { return {}; } };
+  const cardsOf = list => list.flatMap(p => [
+    ...p.glossary.map(g => ({ key: `${p.id}|g|${g.term}`, kind: "Term", ask: g.term, q: "What does it mean?", answer: g.def, p })),
+    ...p.scoreboard.map(s => ({ key: `${p.id}|s|${s.label}`, kind: "Headline number", ask: s.label, q: "What number did the paper report?", answer: s.value, note: s.note, p }))]);
+  const allCards = cardsOf(papers);
+  const dueCount = () => { const st = loadStudy(), now = Date.now(); $("due").textContent = (n => n ? `${n} due` : "")(allCards.filter(c => !st[c.key] || st[c.key].due <= now).length); };
+  const inDays = ms => { const d = Math.ceil(ms / 864e5); return d <= 0 ? "now" : d === 1 ? "tomorrow" : `in ${d} days`; };
+  let sess = null;
+  function study(arg) {
+    const one = byId[arg], cards = cardsOf(one ? [one] : papers), st = loadStudy(), now = Date.now();
+    sess = { one, cards, flipped: false, reviewed: 0,
+      queue: [...cards.filter(c => st[c.key] && st[c.key].due <= now), ...cards.filter(c => !st[c.key])] };
+    drawStudy();
+  }
+  function drawStudy(turn) {
+    const st = loadStudy(), { one, cards, queue } = sess, c = queue[0];
+    const counts = PILES.map((_, i) => cards.filter(k => i ? st[k.key]?.box === i - 1 : !st[k.key]).length);
+    const scope = h("select", { "aria-label": "Which papers" }, h("option", { value: "" }, "All papers"),
+      papers.filter(p => p.glossary.length + p.scoreboard.length).map(p => h("option", { value: p.id }, p.title)));
+    scope.value = one ? one.id : "";
+    scope.addEventListener("change", () => { location.hash = scope.value ? "study/" + encodeURIComponent(scope.value) : "study"; });
+    const head = h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "Study cards")),
+      h("p", {}, "The terms and headline numbers from your sketches. Say whether you knew each one: cards you know come back after longer and longer gaps, cards you missed come back today."),
+      h("div", { class: "row", style: "margin-top:10px" }, "Studying:", scope));
+    const piles = h("ul", { class: "piles", "aria-label": "Cards by when they come back" },
+      PILES.map((name, i) => h("li", { class: "pile" + (counts[i] ? "" : " empty-pile") }, h("b", {}, String(counts[i])), name)));
+    let desk;
+    if (!cards.length) desk = h("p", { class: "empty" }, "No cards yet: sketches with a glossary or a scoreboard give you cards.");
+    else if (!c) {
+      const next = Math.min(...cards.map(k => st[k.key]?.due ?? Infinity));
+      const again = h("button", { type: "button" }, `Practise all ${cards.length} cards now`);
+      again.addEventListener("click", () => { sess.queue = cards.slice().sort(() => Math.random() - .5); drawStudy(); });
+      desk = h("div", { class: "desk" }, h("p", { style: "margin:0;font-size:1.2rem" },
+        (sess.reviewed ? `Done: you went through ${sess.reviewed} card${sess.reviewed > 1 ? "s" : ""}. ` : "Nothing due right now. ")
+        + (isFinite(next) ? `The next card comes back ${inDays(next - Date.now())}.` : "")), again);
+    } else {
+      const face = sess.flipped
+        ? [h("span", { class: "kind" }, c.ask), c.kind === "Term" ? h("p", { class: "ans", style: "margin:0" }, c.answer) : h("span", { class: "big" }, c.answer),
+          c.note ? h("p", { class: "ans", style: "margin:0;font-size:1rem" }, c.note) : null]
+        : [h("span", { class: "kind" }, c.kind), h("span", { class: "ask" }, c.ask), h("span", { class: "q" }, c.q)];
+      const card = h("article", { class: "flash" + (turn ? " turn" : ""), "aria-live": "polite" }, ...face.filter(Boolean),
+        h("a", { class: "from", href: "#" + encodeURIComponent(c.p.id) }, "from " + c.p.title));
+      const btn = (label, key, fn, cls) => { const b = h("button", { type: "button", class: cls || "" }, label, h("kbd", {}, key)); b.addEventListener("click", fn); return b; };
+      const answers = sess.flipped
+        ? h("div", { class: "answers" }, btn("Missed it", "1", () => answer(false)), btn("Knew it", "2", () => answer(true), "go"))
+        : h("div", { class: "answers" }, btn("Show answer", "space", flip, "go"));
+      desk = h("div", { class: "desk" }, h("span", { class: "count", style: "margin:0" }, `${queue.length} left in this round`),
+        h("div", { class: "deck" }, ...(queue.length > 2 ? [h("span", { class: "under" })] : []), ...(queue.length > 1 ? [h("span", { class: "under" })] : []), card), answers);
+    }
+    $("pane").replaceChildren(head, piles, desk);
+  }
+  function flip() { if (sess?.queue[0] && !sess.flipped) { sess.flipped = true; drawStudy(true); } }
+  function answer(knew) {
+    if (!sess?.flipped) return;
+    const c = sess.queue.shift(), st = loadStudy(), box = knew ? Math.min(4, (st[c.key]?.box ?? 0) + 1) : 0;
+    st[c.key] = { box, due: Date.now() + BOX_DAYS[box] * 864e5 };
+    store.set("ps-study", JSON.stringify(st));
+    if (!knew) sess.queue.splice(Math.min(3, sess.queue.length), 0, c); // a missed card comes back after a few others
+    sess.reviewed++; sess.flipped = false; dueCount(); drawStudy(true);
+  }
+  document.addEventListener("keydown", e => {
+    if ($("pane").dataset.view !== "study" || $("pane").hidden || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === " " || e.key === "Enter") { if (e.target.tagName === "BUTTON" || e.target.tagName === "A") return; e.preventDefault(); flip(); }
+    else if (e.key === "1") answer(false); else if (e.key === "2") answer(true);
+  });
+  dueCount();
+
+  // ---- map: papers, their categories, terms one sketch defines and another uses, and suggested next reads ----
+  const NS = "http://www.w3.org/2000/svg";
+  const s = (tag, attrs, ...kids) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v != null) el.setAttribute(k, v); el.append(...kids); return el; };
+  const wrap = (str, n, max) => {
+    const out = []; let line = "";
+    for (const w of str.split(/\s+/)) { if (line && (line + " " + w).length > n) { out.push(line); line = w; } else line = (line + " " + w).trim(); }
+    if (line) out.push(line);
+    return out.length > max ? [...out.slice(0, max - 1), out[max - 1] + "…"] : out;
+  };
+  // shortcut: force layout is O(n²) per step; fine to a few hundred nodes, switch to a quadtree beyond that
+  function layout(nodes, edges) {
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    nodes.forEach((n, i) => { const a = i / nodes.length * 2 * Math.PI, r = n.kind === "p" ? 140 : 360;
+      Object.assign(n, { x: Math.cos(a) * r + rnd() * 30, y: Math.sin(a) * r + rnd() * 30, vx: 0, vy: 0, r: Math.hypot(n.w, n.h) / 2 }); });
+    const steps = 500;
+    for (let it = 0; it < steps; it++) {
+      const t = 1 - it / steps;
+      for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j]; let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || .01, min = a.r + b.r + 18;
+        const f = 30000 / (d * d) + (d < min ? (min - d) * .6 : 0); dx /= d; dy /= d;
+        a.vx -= dx * f; a.vy -= dy * f; b.vx += dx * f; b.vy += dy * f;
+      }
+      for (const { a, b } of edges) { let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || .01, f = (d - (a.r + b.r + 40)) * .05; dx /= d; dy /= d;
+        a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f; }
+      for (const n of nodes) { n.vx -= n.x * .006; n.vy -= n.y * .012; n.x += n.vx * t; n.y += n.vy * t; n.vx *= .5; n.vy *= .5; } // flatter than tall: screens are wide
+    }
+  }
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const colors = () => ({ ink: css("--ink"), muted: css("--muted"), blue: css("--blue"), green: css("--green"), mark: css("--mark"), canvas: css("--canvas") });
+  const plain = { // shortcut: if rough.js didn't load, draw plain shapes
+    line: (a, b, c, d, o) => s("line", { x1: a, y1: b, x2: c, y2: d, stroke: o.stroke, "stroke-width": o.strokeWidth, "stroke-dasharray": o.strokeLineDash?.join(" ") }),
+    rectangle: (x, y, w, hh, o) => s("rect", { x, y, width: w, height: hh, rx: 8, fill: o.fill, stroke: o.stroke, "stroke-width": o.strokeWidth, "stroke-dasharray": o.strokeLineDash?.join(" ") }),
+    ellipse: (x, y, w, hh, o) => s("ellipse", { cx: x, cy: y, rx: w / 2, ry: hh / 2, fill: o.fill, stroke: o.stroke, "stroke-width": o.strokeWidth })
+  };
+  const sketchy = svg => window.rough ? rough.svg(svg) : plain;
+  const label = (x, y, lines, lh, attrs) => s("text", { class: "lbl", "text-anchor": "middle", "dominant-baseline": "central", ...attrs },
+    ...lines.map((l, k) => s("tspan", { x, y: y - (lines.length - 1) * lh / 2 + k * lh }, l)));
+  const button = (child, onClick, title) => { // an SVG control: focusable, Enter works like a click
+    const a = s("a", { href: "#map", role: "button" }, s("title", {}, title), child);
+    a.addEventListener("click", e => { e.preventDefault(); onClick(); });
+    return a;
+  };
+  const pairsOf = new Map((lib.shared || []).map(p => [p.a + "|" + p.b, p]));
+  let pendingTerm = null; // a term to scroll to when the A to Z page opens
+
+  function map() {
+    const ghosts = store.get("ps-map-ghosts") !== "0";
+    const nodes = [], edges = [], idx = new Map();
+    const node = (key, kind, label, extra) => { if (!idx.has(key)) { const n = { key, kind, label, ...extra }; idx.set(key, n); nodes.push(n); } return idx.get(key); };
+    const edge = (a, b, kind, extra) => { if (a !== b && !edges.some(e => (e.a === a && e.b === b) || (e.a === b && e.b === a))) edges.push({ a, b, kind, ...extra }); };
+    papers.forEach(p => node("p:" + p.id, "p", p.title, { href: "#" + encodeURIComponent(p.id), tip: p.tldr }));
+    papers.forEach(p => p.categories.forEach(c => edge(idx.get("p:" + p.id), node("c:" + c, "c", lib.categories[c] || c, { tip: c }), "c")));
+    // one green line per pair of papers that share terms; the terms themselves open in the side panel
+    pairsOf.forEach((pr, key) => idx.has("p:" + pr.a) && idx.has("p:" + pr.b) && edge(idx.get("p:" + pr.a), idx.get("p:" + pr.b), "share", { pair: key, n: pr.terms.length }));
+    let nGhosts = 0;
+    papers.forEach(p => p.suggestions.forEach(sg => {
+      const mine = byId[sketchIdOf(sg.url)];
+      if (mine) return edge(idx.get("p:" + p.id), idx.get("p:" + mine.id), "sug");
+      nGhosts++;
+      if (ghosts) edge(idx.get("p:" + p.id), node("s:" + sg.url, "s", sg.title, { href: sg.url, ext: !local, sketch: local,
+        tip: "Suggested next read" + (sg.year ? ` (${sg.year})` : "") + (local ? ". Click to get it ready to sketch: the download and parsing are free, and you choose whether Claude starts." : "") }), "sug");
+    }));
+    const SIZE = { p: [22, 3, 16, 8.4, 30, 20, 20], c: [18, 2, 15, 7.8, 44, 19, 26], s: [24, 2, 13.5, 7, 24, 17, 16] };
+    nodes.forEach(n => { const [cols, max, fs, cw, padW, lh, padH] = SIZE[n.kind]; n.lines = wrap(n.label, cols, max); n.fs = fs; n.lh = lh;
+      n.w = Math.max(...n.lines.map(l => l.length)) * cw + padW; n.h = n.lines.length * lh + padH; });
+    layout(nodes, edges);
+    const x0 = Math.min(...nodes.map(n => n.x - n.w / 2)) - 24, x1 = Math.max(...nodes.map(n => n.x + n.w / 2)) + 24;
+    const y0 = Math.min(...nodes.map(n => n.y - n.h / 2)) - 24, y1 = Math.max(...nodes.map(n => n.y + n.h / 2)) + 24;
+    const svg = s("svg", { viewBox: `${x0} ${y0} ${x1 - x0} ${y1 - y0}`, role: "img", "aria-label": "Map of your library" });
+    const C = colors(), rc = sketchy(svg), hot = new Map(); // pair key → the elements that stay lit when its panel is open
+    const EDGE = { c: [C.muted, 1.2, null], share: [C.green, 2, null], sug: [C.muted, 1.2, [4, 7]] };
+    edges.forEach((e, i) => { const [stroke, base, dash] = EDGE[e.kind];
+      const el = rc.line(e.a.x, e.a.y, e.b.x, e.b.y, { stroke, strokeWidth: e.n ? base + Math.min(e.n, 12) * .45 : base, roughness: 1.1, seed: i + 1, ...(dash ? { strokeLineDash: dash } : {}) });
+      svg.append(el); if (e.pair) hot.set(e.pair, [el]); });
+    const nodeEl = new Map();
+    nodes.forEach((n, i) => {
+      const o = { roughness: 1.2, bowing: 1, seed: 100 + i, strokeWidth: n.kind === "p" ? 2 : 1.6, fillStyle: "solid" };
+      const shape = n.kind === "c" ? rc.ellipse(n.x, n.y, n.w, n.h, { ...o, stroke: C.blue, fill: C.canvas })
+        : rc.rectangle(n.x - n.w / 2, n.y - n.h / 2, n.w, n.h, { ...o, stroke: n.kind === "s" ? C.muted : C.ink,
+          fill: n.kind === "p" ? C.mark : C.canvas, ...(n.kind === "s" ? { strokeLineDash: [6, 5] } : {}) });
+      const g = s("g", {}, s("title", {}, n.label + (n.tip ? "\n" + n.tip : "")), shape,
+        label(n.x, n.y, n.lines, n.lh, { "font-size": n.fs, "font-weight": n.kind === "p" ? 700 : 400, fill: n.kind === "s" ? C.muted : C.ink }));
+      let el;
+      if (n.sketch) { // local server: prepare the paper here, the queue above the map asks before Claude starts
+        el = s("a", { href: "#map", role: "button", class: "ghost" }, g);
+        el.addEventListener("click", async e => { e.preventDefault(); el.classList.add("asked");
+          await requestSketch(n.href, $("map-note")); $("pane").querySelector(".queue")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); });
+      } else el = n.href ? s("a", { href: n.href, ...(n.ext ? { target: "_blank", rel: "noopener" } : {}) }, g) : g;
+      svg.append(el); nodeEl.set(n.key, el);
+    });
+    edges.filter(e => e.pair).forEach((e, i) => { // the count on each green line opens its terms
+      const mx = (e.a.x + e.b.x) / 2, my = (e.a.y + e.b.y) / 2, text = `${e.n} shared term${e.n > 1 ? "s" : ""}`, w = text.length * 7.6 + 26;
+      const pill = button(s("g", { class: "pill" }, rc.rectangle(mx - w / 2, my - 14, w, 28, { stroke: C.green, strokeWidth: 2, fill: C.canvas, fillStyle: "solid", roughness: 1, seed: 900 + i }),
+        label(mx, my, [text], 0, { "font-size": 14, "font-weight": 700, fill: C.ink })), () => openPair(e.pair), "Show the terms these two papers share");
+      svg.append(pill); hot.get(e.pair).push(pill, nodeEl.get(e.a.key), nodeEl.get(e.b.key));
+    });
+    const panel = h("aside", { class: "termpanel", "aria-label": "Shared terms" }), grid = h("div", { class: "mapgrid" }, h("div", { class: "mapwrap" }, svg), panel);
+    function openPair(key) {
+      svg.classList.add("focus"); svg.querySelectorAll(".hot").forEach(el => el.classList.remove("hot")); hot.get(key).forEach(el => el.classList.add("hot"));
+      grid.classList.add("open"); termPanel(panel, pairsOf.get(key), closePair);
+    }
+    function closePair() { svg.classList.remove("focus"); grid.classList.remove("open"); panel.replaceChildren(); }
+    svg.addEventListener("click", e => { if (e.target === svg) closePair(); }); // a click on empty map closes the panel
+    grid.addEventListener("keydown", e => { if (e.key === "Escape") closePair(); });
+    const toggle = h("input", { type: "checkbox", id: "ghosts" }); toggle.checked = ghosts;
+    toggle.addEventListener("change", () => { store.set("ps-map-ghosts", toggle.checked ? "1" : "0"); map(); });
+    const key = (style, label) => h("li", {}, h("i", { style }), label);
+    $("pane").replaceChildren(
+      h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "Map of your library")),
+        h("p", {}, `How your ${papers.length} sketches connect. Click a paper to open it${local ? ", or a dashed one to get it ready to sketch" : ""}; `
+          + (pairsOf.size ? "click a green line's label to see the terms two papers share. " : "green lines appear when two sketches share terms. ") + "Hover anything for a note."),
+        h("div", { class: "row", style: "margin-top:10px" }, toggle, h("label", { for: "ghosts" }, `Show suggested next reads (${nGhosts})`), h("span", { class: "prompt", id: "map-note" }))),
+      ...(local ? [h("div", { class: "queue d-sec" })] : []),
+      grid,
+      h("ul", { class: "legend" },
+        key(`background:${C.mark}`, "your sketch"), key(`border-color:${C.blue};border-radius:50%`, "arXiv category"),
+        key(`border-color:${C.green}`, "shared terms (thicker: more)"), key(`border-style:dashed;border-color:${C.muted}`, "suggested next read")));
+    if (local) poll();
+  }
+
+  // the side panel: a small map of one pair's shared terms, then the chosen term's definitions
+  function termPanel(box, pr, close) {
+    // layout: paper | its rail | stubs | term chips | stubs | rail | paper. A stub is solid when that paper defines the term,
+    // dashed when it only uses it; the stubs are long enough to tell the two apart.
+    const A = byId[pr.a], B = byId[pr.b], C = colors(), W = 400, rowH = 46, boxW = 96, railA = 114, railB = W - 114, w = 112, cx = W / 2;
+    const rows = pr.terms.map(t => ({ t, lines: wrap(t.term, 16, 2) }));
+    const H = Math.max(150, rows.length * rowH + 16), yOf = i => 8 + i * rowH + rowH / 2;
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Terms shared by ${A.title} and ${B.title}` }), rc = sketchy(svg);
+    const paperBox = (p, x, rail) => { const lines = wrap(p.title, 10, 6), hgt = lines.length * 16 + 18, edge = x < cx ? x + boxW : x;
+      svg.append(rc.line(rail, Math.min(yOf(0), H / 2), rail, Math.max(yOf(rows.length - 1), H / 2), { stroke: C.green, strokeWidth: 2, roughness: .6, seed: rail }),
+        rc.line(edge, H / 2, rail, H / 2, { stroke: C.green, strokeWidth: 2, roughness: .6, seed: rail + 1 }),
+        rc.rectangle(x, H / 2 - hgt / 2, boxW, hgt, { stroke: C.ink, strokeWidth: 2, fill: C.mark, fillStyle: "solid", roughness: 1.1, seed: x + 1 }),
+        label(x + boxW / 2, H / 2, lines, 16, { "font-size": 13, "font-weight": 700, fill: C.ink })); };
+    const detail = h("div", { class: "termdetail", "aria-live": "polite" }), chips = [];
+    const select = i => {
+      chips.forEach((c, k) => c.classList.toggle("on", k === i));
+      const t = rows[i].t, definers = new Set(t.defs.map(d => d.id)), users = [A, B].filter(p => !definers.has(p.id));
+      const more = h("a", { href: "#terms" }, "See it in All terms");
+      more.addEventListener("click", () => { pendingTerm = t.term; });
+      detail.replaceChildren(h("h4", {}, t.term),
+        ...t.defs.map(d => h("p", {}, d.def, h("small", {}, "defined in " + byId[d.id].title))),
+        ...(users.length ? [h("p", { class: "uses" }, "used without a definition in " + users.map(u => u.title).join(" and "))] : []), more);
+    };
+    rows.forEach((r, i) => {
+      const y = yOf(i), defs = new Set(r.t.defs.map(d => d.id));
+      [[A, railA, cx - w / 2], [B, railB, cx + w / 2]].forEach(([p, rail, chipX]) =>
+        svg.append(rc.line(rail, y, chipX, y, { stroke: C.green, strokeWidth: 2, roughness: .5, seed: 40 + i, ...(defs.has(p.id) ? {} : { strokeLineDash: [4, 4] }) })));
+      const chip = button(s("g", { class: "chip" }, rc.rectangle(cx - w / 2, y - 16, w, 32, { stroke: C.green, strokeWidth: 1.6, fill: C.canvas, fillStyle: "solid", roughness: 1, seed: 60 + i }),
+        label(cx, y, r.lines, 14, { "font-size": 13, fill: C.ink })), () => select(i), "Show what " + r.t.term + " means");
+      chips.push(chip); svg.append(chip);
+    });
+    paperBox(A, 4, railA); paperBox(B, W - 4 - boxW, railB);
+    const x = h("button", { type: "button", class: "close", "aria-label": "Close" }, "×"); x.addEventListener("click", close);
+    box.replaceChildren(h("div", { class: "tp-head" }, h("h3", {}, `${pr.terms.length} shared term${pr.terms.length > 1 ? "s" : ""}`), x),
+      h("p", { class: "est" }, "Solid line: the paper defines it. Dashed: it only uses it. Pick a term to read it."), svg, detail);
+    select(0); x.focus({ preventScroll: true });
+  }
+
+  // ---- all terms, A to Z, with the sketches that define or use them ----
+  function terms() {
+    const all = new Map(), used = new Map((lib.concepts || []).map(c => [c.from + "|" + c.term, c.in]));
+    papers.forEach(p => p.glossary.forEach(g => { const k = g.term.toLowerCase(); if (!all.has(k)) all.set(k, { term: g.term, defs: [] }); all.get(k).defs.push({ def: g.def, p, term: g.term }); }));
+    const list = [...all.values()].sort((a, b) => a.term.localeCompare(b.term, undefined, { sensitivity: "base" }));
+    const letters = new Map();
+    list.forEach(t => { const L = /\p{L}/u.test(t.term[0]) ? t.term[0].toUpperCase() : "#"; if (!letters.has(L)) letters.set(L, []); letters.get(L).push(t); });
+    const link = p => h("a", { href: "#" + encodeURIComponent(p.id) }, p.title);
+    $("pane").replaceChildren(
+      h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "All terms, A to Z")),
+        h("p", {}, list.length ? `${list.length} terms from the glossaries of your ${papers.length} sketches.` : "No glossary terms yet: they come from each sketch's glossary.")),
+      ...[...letters].map(([L, ts]) => h("section", { class: "letter" }, h("h3", {}, L), h("dl", {}, ts.map(t => h("div", {}, h("dt", {}, t.term),
+        t.defs.map(d => h("dd", {}, d.def, h("small", {}, "from ", link(d.p)),
+          used.get(d.p.id + "|" + d.term) ? h("small", {}, "also used in ", ...used.get(d.p.id + "|" + d.term).flatMap((id, i) => [i ? ", " : "", link(byId[id])])) : null))))))));
+    if (pendingTerm) { // arrived from the map's side panel: show that term
+      const dt = [...$("pane").querySelectorAll("dt")].find(d => d.textContent.toLowerCase() === pendingTerm.toLowerCase());
+      pendingTerm = null;
+      if (dt) { dt.classList.add("hl"); requestAnimationFrame(() => dt.scrollIntoView({ block: "center" })); }
+    }
+  }
+
+  const VIEWS = { study, map, terms }, NAMES = { study: "Study cards", map: "Map of your library", terms: "All terms" };
   function show() {
-    const want = decodeURIComponent(location.hash.slice(1)), p = byId[want];
-    const home = !p; // empty hash, #discover or an unknown id: the Discover home page
-    $("view").hidden = home; $("disc").hidden = !home; $("rel").hidden = home;
+    pinged = null; // a new view sets its own title
+    const want = decodeURIComponent(location.hash.slice(1)), p = byId[want], [view, arg] = want.split("/");
+    const mode = p ? "paper" : VIEWS[view] ? view : "discover"; // empty hash, #discover or an unknown id: the Discover home page
+    $("view").hidden = mode !== "paper"; $("disc").hidden = mode !== "discover"; $("pane").hidden = !VIEWS[mode]; $("rel").hidden = mode !== "paper";
+    $("pane").dataset.view = VIEWS[mode] ? mode : "";
+    const home = mode !== "paper";
     document.querySelector(".shell").classList.toggle("discover", home);
-    document.querySelectorAll(".paper").forEach(a => a.dataset.id === (home ? "discover" : p.id) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    document.querySelectorAll(".paper").forEach(a => a.dataset.id === (home ? mode : p.id) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     $("nav").classList.remove("open"); $("open").setAttribute("aria-expanded", "false");
+    if (VIEWS[mode]) { document.title = NAMES[mode] + " · Paper Sketches"; $("cur").textContent = NAMES[mode]; $("pane").scrollTop = 0; VIEWS[mode](arg || ""); return; }
     if (home) { document.title = "Discover · Paper Sketches"; $("cur").textContent = "Discover"; discover(); return; }
     if ($("view").dataset.id !== p.id) { $("view").src = "papers/" + encodeURIComponent(p.id) + ".html"; $("view").dataset.id = p.id; }
     document.title = p.title + " · Paper Sketches";

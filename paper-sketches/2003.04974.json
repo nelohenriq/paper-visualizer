@@ -1,0 +1,155 @@
+{
+  "title": "Transformer++",
+  "authors": ["Prakhar Thapak", "Prodip Hore"],
+  "venue": "arXiv 2003.04974 · American Express",
+  "url": "https://arxiv.org/abs/2003.04974",
+  "tldr": "Replacing half of the Transformer's attention heads with convolution-based word-to-context heads, and training the encoder to also tag parts of speech and named entities, raises WMT 2014 translation scores to 32.1 BLEU (En-De) and 44.6 BLEU (En-Fr).",
+  "categories": ["cs.CL", "cs.LG", "stat.ML"],
+  "suggestions": [
+    { "title": "Weighted Transformer Network for Machine Translation", "url": "https://arxiv.org/abs/1711.02132", "year": 2017 },
+    { "title": "Learning Hard Retrieval Decoder Attention for Transformers", "url": "https://arxiv.org/abs/2009.14658", "year": 2020 },
+    { "title": "Multi-Unit Transformers for Neural Machine Translation", "url": "https://arxiv.org/abs/2010.10743", "year": 2020 }
+  ],
+  "motifs": ["matrix", "tokens", "network", "layers", "wave"],
+  "scoreboard": [
+    { "value": "32.1", "label": "BLEU, WMT 2014 English→German", "note": "1.4 BLEU above the best existing result, Data Diversification (Section V)" },
+    { "value": "44.6", "label": "BLEU, WMT 2014 English→French", "note": "1.1 BLEU above the best existing result, MUSE (Section V)" },
+    { "value": "+1.8 / +1.9", "label": "BLEU over Transformer from the new multi-head alone (En-De / En-Fr)", "note": "before adding POS and NER training (Section V)" },
+    { "value": "212M", "label": "parameters of Transformer++", "note": "vs 213M for the Transformer (Table V)" },
+    { "value": "0.21 → 0.39", "label": "cosine similarity of 'fire' and 'mountain'", "note": "self-attention vs the proposed method, one example sentence (Section V)" }
+  ],
+  "bigPicture": [
+    { "label": "Problem", "text": "Some word dependencies are hard to model directly word-to-word with global self-attention." },
+    { "label": "Key idea", "text": "Also model word-to-context dependencies, where the context summarises the sentence." },
+    { "label": "Method", "text": "Half the heads are self-attention, half are convolution attention; the encoder also learns POS and NER." },
+    { "label": "Training", "text": "Same WMT 2014 setup as the Transformer, with multi-task POS/NER labels from Spacy." },
+    { "label": "Result", "text": "32.1 BLEU on En-De and 44.6 BLEU on En-Fr, new state of the art as reported." }
+  ],
+  "panels": [
+    {
+      "title": "Overall architecture",
+      "ref": "§III, Fig. 1",
+      "flow": [
+        { "label": "Base encoder", "text": "2 layers, also trained for POS and NER" },
+        { "label": "Standard encoder", "text": "at least 1 Transformer encoder on top" },
+        { "label": "Decoder", "text": "N layers with the mixed multi-head" }
+      ],
+      "notes": [
+        "Encoder-decoder as in the Transformer",
+        "Out of H heads: H/2 self-attention, H/2 convolution attention",
+        "Self-attention heads model word-word dependencies",
+        "Convolution heads model word-context dependencies",
+        "Residual connections and layer normalization throughout"
+      ]
+    },
+    {
+      "title": "Encoder with POS and NER",
+      "ref": "§III-A, Fig. 2",
+      "flow": [
+        { "label": "Encoder 1", "text": "multi-task: translation + POS tagging" },
+        { "label": "Encoder 2", "text": "multi-task: translation + NER" },
+        { "label": "Encoder", "text": "Transformer-style, makes the context output" }
+      ],
+      "notes": [
+        "Base encoder: N=2 layers, each with multi-head, feed-forward, then a linear + softmax layer for POS/NER labels",
+        "POS makes the encoder attend to syntactic function",
+        "NER pushes it toward information extraction",
+        "Labels come from the Spacy library",
+        "The decoder has no extra POS/NER layer"
+      ]
+    },
+    {
+      "title": "Convolution attention",
+      "ref": "§III-C2, Fig. 3, Eq. 2–4",
+      "flow": [
+        { "label": "Adaptive sequence", "text": "dilated causal depthwise convolution gives each word's local context" },
+        { "label": "Adaptive query", "text": "softmax-weighted sum of a projection gives a sentence-level query" },
+        { "label": "DynamicConv", "text": "combine local context with the query" }
+      ],
+      "notes": [
+        "Kernel weights are softmax-normalized over the window F, so each word is a weighted average of its context",
+        "Causal convolution avoids information leaks",
+        "Dilation widens the receptive field",
+        "Depthwise convolution cuts parameters from d²F to dF",
+        "LocalConv plays the role of the key, DynamicConv that of the value"
+      ],
+      "equations": [
+        "LocalConv(S,W_A,t,d)=Conv(S,softmax(W_A),t,d);\\;W_A\\in\\mathbb{R}^{F\\times d}",
+        "Query=\\sum_{t=1}^{T}(SW^{S})_{t}\\,softmax_{t}(S\\times W^{Q});\\;W^{Q}\\in\\mathbb{R}^{d},\\,W^{S}\\in\\mathbb{R}^{d\\times d}",
+        "DynamicConv(S,t,d)=Conv1D(LocalConv,Query)"
+      ]
+    },
+    {
+      "title": "Mixed multi-head attention",
+      "ref": "§III-C1, §III-D, Eq. 1, 5",
+      "flow": [
+        { "label": "H/2 heads", "text": "scaled dot-product self-attention" },
+        { "label": "H/2 heads", "text": "convolution attention" },
+        { "label": "Concat + W^O", "text": "joint linear layer" }
+      ],
+      "notes": [
+        "Outputs of both head types are concatenated and passed through a linear layer, as in the Transformer",
+        "Authors say the word-context heads complement the traditional ones",
+        "Cost per layer: depthwise separable convolution O(f·n·d) vs self-attention O(n²·d)",
+        "Both need O(1) sequential operations; paper calls the added cost comparable"
+      ],
+      "equations": [
+        "Attention(K,Q,V)=softmax(QK^{T}/\\sqrt{d_{k}})V",
+        "MultiHead(S)=Concat(head_1,\\dots,head_H)W^{O}"
+      ]
+    },
+    {
+      "title": "Data and training",
+      "ref": "§IV",
+      "notes": [
+        "WMT 2014 En-De and En-Fr; validate on newstest2013, test on newstest2014",
+        "Adam with the Transformer's learning rate; byte-pair encoding",
+        "Dropout 0.25 (En-De), 0.15 (En-Fr); residual and embedding dropout 0.10; DropConnect on convolution",
+        "4 GPUs, 320K steps, gradients accumulated over 10 steps",
+        "N=5 blocks, H=16, kernel sizes F=3,5,7,11,15 per block",
+        "Last 10 checkpoints averaged; beam 5, length penalty α=0.5"
+      ]
+    },
+    {
+      "title": "Experiments and the 'fire' example",
+      "ref": "§V, Table V",
+      "notes": [
+        "New multi-head alone beats the Transformer by 1.8 BLEU (En-De) and 1.9 BLEU (En-Fr)",
+        "Adding POS and NER training gives the final 32.1 and 44.6",
+        "In 'There is a fire in the mountain', cosine similarity of 'fire' and 'mountain' is 0.21 with self-attention, 0.39 with the proposed method",
+        "Authors read this as the words moving closer in embedding space"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "BLEU on WMT 2014 newstest2014 (Table V, trimmed)",
+    "ref": "Table V",
+    "columns": ["Model", "Param", "WMT En-De", "WMT En-Fr"],
+    "rows": [
+      ["Transformer", "213M", "28.4", "41.8"],
+      ["Lightweight and Dynamic convolution", "213M", "29.7", "43.2"],
+      ["Data Diversification", "209M", "30.7", "-"],
+      ["MUSE", "-", "29.9", "43.5"],
+      ["Transformer++", "212M", "32.1", "44.6"]
+    ],
+    "highlight": 4
+  },
+  "limitations": [
+    "Future work listed by the authors: the number of encoder and decoder stacks needed, the value of the new multi-head, and sensitivity to parameters have not been studied.",
+    "Only two translation tasks are tested (WMT 2014 En-De and En-Fr). (not stated in the paper)",
+    "No separate ablation table for POS vs NER vs convolution heads; only the prose gain of 1.8 and 1.9 BLEU for the new multi-head alone. (not stated in the paper)",
+    "No variance or multiple runs reported. (not stated in the paper)",
+    "The 'fire'/'mountain' similarity is a single example sentence. (not stated in the paper)"
+  ],
+  "glossary": [
+    { "term": "BLEU", "def": "A score comparing machine translations with reference translations; higher is better." },
+    { "term": "Multi-head attention", "def": "Several attention operations run in parallel, each on a different subspace of the embedding." },
+    { "term": "Query, key, value", "def": "Three learned projections of the word embeddings; attention compares queries to keys and uses the scores to weight values." },
+    { "term": "Depthwise separable convolution", "def": "A convolution applied per channel, with far fewer parameters (dF instead of d²F)." },
+    { "term": "Dilated causal convolution", "def": "A convolution that skips positions to widen its window and looks only at earlier tokens." },
+    { "term": "POS tagging", "def": "Labelling each word with its part of speech, such as noun or verb." },
+    { "term": "NER", "def": "Named entity recognition: finding names of people, places and organisations in text." },
+    { "term": "Multi-task learning", "def": "Training one model on several tasks at once, here translation with POS or NER." },
+    { "term": "WMT 2014", "def": "A standard machine-translation benchmark, here English to German and English to French." }
+  ]
+}

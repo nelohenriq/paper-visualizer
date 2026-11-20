@@ -38,12 +38,40 @@ const related = i => papers.map((p, j) => ({ id: p.id, title: p.data.title, scor
   3 * shared(facts[i].cats, facts[j].cats) + 2 * shared(facts[i].tags, facts[j].tags) + shared(facts[i].motifs, facts[j].motifs) + shared(facts[i].terms, facts[j].terms) }))
   .filter(r => r.score > 0).sort((a, b) => b.score - a.score || a.title.localeCompare(b.title)).slice(0, 4).map(r => r.id);
 
+// everything a reader sees on a sketch, as one string: feeds library search and concept links
+const fullText = d => [d.title, d.tldr, ...(d.bigPicture || []).map(b => `${b.label} ${b.text || ""}`),
+  ...(d.panels || []).flatMap(p => [p.title, ...(p.notes || []), ...(p.flow || []).map(f => `${f.label} ${f.text || ""}`)]),
+  ...(d.scoreboard || []).map(s => `${s.value} ${s.label} ${s.note || ""}`), ...(d.limitations || []),
+  ...(d.glossary || []).map(g => `${g.term}: ${g.def}`)].join("\n");
+const texts = papers.map(p => fullText(p.data));
+// concepts: a glossary term one paper defines that another paper's sketch mentions ("RULER / LongBench" → either name)
+const names = term => term.replace(/\([^)]*\)/g, " ").split("/").map(s => s.trim()).filter(s => s.length >= 3);
+const mentions = (text, name) => new RegExp(`(^|[^\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(s|es)?(?![\\p{L}\\p{N}])`, "iu").test(text);
+const concepts = papers.flatMap((p, i) => (p.data.glossary || []).map(g => ({
+  term: g.term, def: g.def, from: p.id,
+  in: papers.filter((q, j) => j !== i && names(g.term).some(n => mentions(texts[j], n))).map(q => q.id)
+})).filter(c => c.in.length));
+
+// pairs of papers that share terms, for the map's side panel: each term once (merged by name), with the papers that define it;
+// the other paper of the pair only uses it
+const pairs = new Map();
+for (const c of concepts) for (const id of c.in) {
+  const [a, b] = [c.from, id].sort(), key = a + "|" + b;
+  if (!pairs.has(key)) pairs.set(key, { a, b, terms: new Map() });
+  const terms = pairs.get(key).terms, name = c.term.toLowerCase();
+  if (!terms.has(name)) terms.set(name, { term: c.term, defs: [] });
+  if (!terms.get(name).defs.some(d => d.id === c.from)) terms.get(name).defs.push({ id: c.from, def: c.def });
+}
+
 const library = {
   categories: Object.fromEntries([...new Set(papers.flatMap(p => p.data.categories || []))].map(c => [c, categoryName(c)])),
   papers: papers.map(({ id, data: d }, i) => ({
     id, title: d.title, venue: d.venue || "", tldr: d.tldr, categories: d.categories || [], tags: d.tags || [],
-    related: related(i), suggestions: d.suggestions || []
-  })).sort((a, b) => a.title.localeCompare(b.title))
+    related: related(i), suggestions: d.suggestions || [],
+    glossary: d.glossary || [], scoreboard: d.scoreboard || [], text: texts[i]
+  })).sort((a, b) => a.title.localeCompare(b.title)),
+  concepts,
+  shared: [...pairs.values()].map(p => ({ a: p.a, b: p.b, terms: [...p.terms.values()].sort((x, y) => x.term.localeCompare(y.term)) }))
 };
 writeFileSync(join(outDir, "library.json"), JSON.stringify(library, null, 1));
 copyFileSync(join(dirname(fileURLToPath(import.meta.url)), "library.html"), join(outDir, "index.html"));

@@ -5,11 +5,14 @@
 //       → starting → writing (Claude Code) → done | failed | cancelled
 // Only for local use: listens on 127.0.0.1, and job requests must come from this page (see allowed()).
 import { createServer } from "node:http";
-import { readFile, stat, writeFile, mkdir, appendFile } from "node:fs/promises";
+import { readFile, stat, writeFile, mkdir, appendFile, rm } from "node:fs/promises";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join, extname, resolve, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { classify, lookupS2, uploadId } from "./resolve.mjs";
+import { paperPreview, describeStep } from "./preview.mjs";
+import { estimateTokens, median } from "./estimate.mjs";
 
 const repo = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const siteDir = join(repo, "site"), workDir = join(repo, ".work"), usageLog = join(workDir, "usage.jsonl");
@@ -40,76 +43,129 @@ const MODELS = [
   { id: "claude-haiku-5-5", label: "Haiku 5.5", weight: "lightest; more likely to miss details" },
   { id: "claude-fable-5-2", label: "Fable 5.2", weight: "heaviest; rarely needed for a sketch" }
 ].map(m => ({ ...m, ok: null }));
-const run = (cmd, argv, onData) => new Promise(done => {
+// onData gets stdout and stderr; onOut, when given, gets stdout instead
+const run = (cmd, argv, onData, onOut) => new Promise(done => {
   const child = spawn(cmd, argv, { cwd: repo, windowsHide: true });
   let out = "";
-  child.stdout?.on("data", d => { out += d; onData?.(d); }); child.stderr?.on("data", d => onData?.(d));
+  child.stdout?.on("data", d => { out += d; (onOut || onData)?.(d); }); child.stderr?.on("data", d => onData?.(d));
   child.on("error", e => done({ code: -1, out, error: e }));
   child.on("close", code => done({ code, out }));
 });
+// Headless runs leave out the user's MCP servers, user-level hooks and plugins, and all but the tools a sketch needs:
+// together they were ~58k tokens re-sent on every turn (measured 2026-11-20), against ~9k without them.
+const SLIM = ["--strict-mcp-config", "--setting-sources", "project,local", "--tools", "Read,Write,Edit,Glob,Grep,Bash"];
 (async () => {
   for (const m of MODELS) {
-    const r = await run("claude", ["-p", "Reply with exactly: OK", "--model", m.id, "--max-turns", "1", "--output-format", "json"]);
+    const r = await run("claude", ["-p", "Reply with exactly: OK", "--model", m.id, "--max-turns", "1", "--output-format", "json", ...SLIM]);
     let j = {}; try { j = JSON.parse(r.out); } catch {}
     m.ok = r.code === 0 && !j.is_error;
+    const u = j.usage || {}; // what one turn costs before any paper: system prompt, tools, instructions in context
+    if (m.ok) m.overhead = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
     if (!m.ok) m.note = r.error?.code === "ENOENT" ? "Claude Code CLI not found" : "not available on this account";
   }
   console.log("models:", MODELS.map(m => `${m.label} ${m.ok ? "ok" : "unavailable"}`).join(", "));
 })();
 
-// ---- estimates: tokens processed per paper token, from past runs (.work/usage.jsonl) ----
-const ROUGH_RATIO = 12; // shortcut: first-run guess (a run re-reads the paper ~a dozen times, mostly cached); replaced by real runs
+// ---- estimates (see estimate.mjs) ----
+const instructionTokens = () => { try { return Math.round(readFileSync(join(repo, "paper-sketch/SKILL.md"), "utf8").length / 4); } catch { return 4000; } };
 function estimate(paperTokens) {
   let rows = [];
   try { rows = readFileSync(usageLog, "utf8").trim().split("\n").filter(Boolean).map(l => JSON.parse(l)); } catch {}
-  const ratio = list => { const r = list.map(x => x.totalTokens / x.paperTokens).sort((a, b) => a - b); return r[Math.floor(r.length / 2)]; };
   return MODELS.filter(m => m.ok !== false).map(m => {
-    const mine = rows.filter(x => x.model === m.id), any = rows;
-    const [r, basis] = mine.length ? [ratio(mine), `from ${mine.length} past run${mine.length > 1 ? "s" : ""}`]
-      : any.length ? [ratio(any), "from runs with other models"] : [ROUGH_RATIO, "rough guess until your first sketch"];
-    return { model: m.id, tokens: Math.round(paperTokens * r), basis };
+    const mine = rows.filter(x => x.model === m.id), use = mine.length ? mine : rows;
+    const basis = mine.length ? `from ${mine.length} past run${mine.length > 1 ? "s" : ""}` : rows.length ? "from runs with other models" : "rough guess until your first sketch";
+    // time: seconds per paper token from timed runs (logged since the waiting panel), this model's first
+    const timed = (mine.some(x => x.seconds) ? mine : rows).filter(x => x.seconds);
+    return { model: m.id, ...estimateTokens(use, paperTokens, m.overhead ?? 10000, instructionTokens()), basis,
+      seconds: timed.length ? Math.round(paperTokens * median(timed.map(x => x.seconds / x.paperTokens))) : null };
   });
 }
 
 // ---- jobs ----
-const ARXIV_ID = /^(\d{4}\.\d{4,5}|[a-z-]+(\.[A-Z]{2})?\/\d{7})$/; // new-style or old-style ids, version stripped
 const LIMIT = /usage limit|limit reached|rate limit|out of (extra )?usage|resets? (at|in) /i;
-const jobs = []; // {id, status, phase, queued, started, finished, paperTokens, estimates, model, usage, log, error}
+const jobs = []; let seq = 0; // {key, id, arxiv | s2 | pdf, source, title, status, phase, queued, started, finished, paperTokens, estimates, model, usage, log, error}
 const name = id => id.replace("/", "_");
 const fileFor = id => join(repo, "paper-sketches", name(id) + ".json");
 const python = join(repo, "paper-sketch", ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
 const keep = job => d => { job.log = (job.log + d).slice(-6000); };
 
 // Claude does only the writing; tools are pre-approved one by one (headless runs deny anything else).
-const CLAUDE_FLAGS = ["--permission-mode", "acceptEdits", "--max-turns", "80", "--output-format", "json",
-  "--allowedTools", "Read,Write,Edit,Glob,Grep,Bash(curl *),Bash(node *),Bash(wc *),Bash(head *),Bash(ls *)"];
-const claudePrompt = (id, md) => `sketch this paper https://arxiv.org/abs/${id}\n\n`
-  + "This is an unattended run started from the local library. The PDF is already downloaded and parsed with the skill's "
+const CLAUDE_FLAGS = ["--permission-mode", "acceptEdits", "--max-turns", "80", "--output-format", "stream-json", "--verbose", // one event per step, for the waiting panel
+  "--allowedTools", "Read,Write,Edit,Glob,Grep,Bash(curl *),Bash(node *),Bash(wc *),Bash(head *),Bash(ls *)", ...SLIM];
+// SLIM leaves skills out, so the prompt names the skill's file instead of the skill
+const claudePrompt = (job, md, id = job.id) => `Sketch this paper: ${job.arxiv ? "https://arxiv.org/abs/" + id : job.upload ? `the PDF the user uploaded (${job.source})` : job.source}\n\n`
+  + "Read paper-sketch/SKILL.md first and follow it: it is the paper-sketch skill. "
+  + "This is an unattended run started from the local library. The paper is already downloaded and parsed with the skill's "
   + `Docling parser: read ${md} instead of doing steps 1 and 2 (it is the parser's output; read it all in chunks). `
-  + `Then follow the paper-sketch skill: write paper-sketches/${name(id)}.json, including the library fields from step 3b, `
+  + `Then follow the skill: write paper-sketches/${name(id)}.json, including the library fields from step 3b, `
   + `check it as in step 4, and make sure \`node paper-sketch/build.mjs paper-sketches/${name(id)}.json .work/${name(id)}/check.html\` passes. `
+  + (job.arxiv ? "" : job.upload ? "This paper was uploaded, not linked: leave out url, categories, suggestions and tags. "
+    : `This paper is not on arXiv: set "url" to ${job.source} and leave out categories, suggestions and tags. `)
   + "Do not publish an artifact, do not commit or push, and do not ask questions: if something blocks you, stop and explain why.";
 
 async function prepare(job) {
+  if (job.s2) { // a Semantic Scholar or DOI link: find the arXiv id, or failing that a free PDF
+    job.phase = "looking it up on Semantic Scholar";
+    const r = await lookupS2(job.s2);
+    job.title = r.title; delete job.s2;
+    if (r.arxiv) {
+      if (existsSync(fileFor(r.arxiv))) throw new Error(`Already in your library as ${r.arxiv}.`);
+      if (jobs.some(j => j !== job && j.id === r.arxiv && active(j))) throw new Error(`Already in the queue as ${r.arxiv}.`);
+      Object.assign(job, { id: r.arxiv, arxiv: true });
+    } else job.pdf = r.pdf;
+  }
   const dir = join(workDir, name(job.id)), pdf = join(dir, "paper.pdf"), md = join(dir, "paper.md");
   await mkdir(dir, { recursive: true });
-  if (!existsSync(md)) { // parsed output is reused after a cancel, failure or usage-limit stop
-    job.phase = "downloading";
-    const r = await fetch(`https://arxiv.org/pdf/${job.id}`, { headers: { "user-agent": "paper-sketches-local/1.0" }, signal: AbortSignal.timeout(60000) });
-    const bytes = Buffer.from(await r.arrayBuffer());
-    if (!r.ok || bytes.subarray(0, 4).toString() !== "%PDF") throw new Error(`arXiv did not return a PDF (HTTP ${r.status}).`);
-    await writeFile(pdf, bytes);
-    job.phase = "parsing the PDF";
-    if ((await run(python, [join(repo, "paper-sketch/parse.py"), pdf, md], keep(job))).code !== 0) throw new Error("The Docling parser failed (see log).");
+  const UA = { "user-agent": "paper-sketches-local/1.0" };
+  if (!existsSync(md) && job.arxiv) { // arXiv's own HTML: exact text, LaTeX and tables, parsed in seconds instead of minutes
+    job.phase = "fetching arXiv's HTML version";
+    const r = await fetch(`https://arxiv.org/html/${job.id}`, { headers: UA, signal: AbortSignal.timeout(60000) }).catch(() => null);
+    const page = r?.ok ? await r.text() : "";
+    if (page.includes("ltx_document")) { // a LaTeXML conversion, not arXiv's "no HTML for this paper" page
+      const file = join(dir, "paper.html");
+      await writeFile(file, page);
+      job.phase = "parsing the HTML";
+      const ok = (await run(python, [join(repo, "paper-sketch/parse.py"), file, md], keep(job))).code === 0;
+      if (!ok || (await stat(md)).size < 5000) { job.log += "\nThe HTML version gave too little text; using the PDF.\n"; await rm(md, { force: true }); }
+    }
   }
-  job.paperTokens = Math.round((await readFile(md, "utf8")).length / 4); // ~4 characters per token
+  if (!existsSync(md)) { // parsed output is reused after a cancel, failure or usage-limit stop
+    if (!job.upload) { // an uploaded PDF is already in place
+      job.phase = "downloading the PDF";
+      const r = await fetch(job.arxiv ? `https://arxiv.org/pdf/${job.id}` : job.pdf, { headers: UA, signal: AbortSignal.timeout(90000) });
+      const bytes = Buffer.from(await r.arrayBuffer());
+      if (!r.ok || bytes.subarray(0, 4).toString() !== "%PDF") throw new Error(job.arxiv ? `arXiv did not return a PDF (HTTP ${r.status}).`
+        : `That link did not give a PDF (HTTP ${r.status}). If it is a paper's web page, paste the link to its PDF instead.`);
+      await writeFile(pdf, bytes);
+    }
+    job.phase = "parsing the PDF (a few minutes on this machine)";
+    const r = await run(python, [join(repo, "paper-sketch/parse.py"), pdf, md], keep(job));
+    if (r.code !== 0) throw new Error(/parse\.py: (.*)/.exec(job.log)?.[1] || "The Docling parser failed (see log)."); // its own message for bad PDFs
+  }
+  const text = await readFile(md, "utf8");
+  job.paperTokens = Math.round(text.length / 4); // ~4 characters per token
+  job.paperLines = text.split("\n").length;
   job.estimates = estimate(job.paperTokens);
 }
 
 async function write(job) {
-  job.phase = "writing the sketch";
-  const r = await run("claude", ["-p", claudePrompt(job.id, `.work/${name(job.id)}/paper.md`), "--model", job.model, ...CLAUDE_FLAGS], keep(job));
-  let res = {}; try { res = JSON.parse(r.out); } catch {}
+  job.steps = [];
+  const step = text => { if (job.steps.at(-1)?.text !== text) job.steps = [...job.steps, { text, at: new Date().toISOString() }].slice(-40); job.phase = text; };
+  step("Starting Claude");
+  job.expectSeconds = job.estimates?.find(e => e.model === job.model)?.seconds ?? null;
+  let res = {}, buf = "";
+  const onEvent = line => { // stream-json: one JSON object per line
+    let ev; try { ev = JSON.parse(line); } catch { return; }
+    if (ev.type === "result") res = ev;
+    else if (ev.type === "assistant") for (const c of ev.message?.content || []) {
+      if (c.type === "tool_use") step(describeStep(c, job.paperLines));
+      else if (c.type === "thinking") step("Thinking it over");
+    }
+  };
+  const r = await run("claude", ["-p", claudePrompt(job, `.work/${name(job.id)}/paper.md`), "--model", job.model, ...CLAUDE_FLAGS], keep(job),
+    d => { buf += d; const lines = buf.split("\n"); buf = lines.pop(); lines.forEach(onEvent); });
+  onEvent(buf);
+  job.seconds = Math.round((Date.now() - new Date(job.writeStarted)) / 1000);
   const u = res.usage || {};
   job.usage = { input: u.input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0,
     output: u.output_tokens || 0, turns: res.num_turns || 0 };
@@ -119,8 +175,8 @@ async function write(job) {
     : `Claude stopped with an error: ${String(res.result || "").slice(0, 300) || "see log"}`);
   if (!existsSync(fileFor(job.id))) throw new Error("Claude finished without writing the sketch file: " + String(res.result || "").slice(0, 300));
   await appendFile(usageLog, JSON.stringify({ id: job.id, model: job.model, paperTokens: job.paperTokens, totalTokens: job.usage.total,
-    ...job.usage, date: new Date().toISOString() }) + "\n");
-  job.phase = "rebuilding the site";
+    ...job.usage, seconds: job.seconds, overhead: MODELS.find(m => m.id === job.model)?.overhead, date: new Date().toISOString() }) + "\n");
+  step("Adding it to your library");
   rebuild();
 }
 
@@ -145,24 +201,46 @@ const allowed = req => req.headers["x-paper-sketch"] === "1"
 const TYPES = { ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
 const send = (res, code, body, type = "application/json; charset=utf-8") => { res.writeHead(code, { "content-type": type, "cache-control": "no-store" }); res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
 const readBody = async req => { let b = ""; for await (const c of req) { b += c; if (b.length > 1000) break; } try { return JSON.parse(b); } catch { return {}; } };
-const cleanId = v => String(v || "").trim().replace(/^https?:\/\/arxiv\.org\/(abs|pdf)\//, "").replace(/(v\d+|\.pdf)$/, "");
 const active = j => !["done", "failed", "cancelled"].includes(j.status);
+const MAX_UPLOAD = 100e6;
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
   if (url.pathname === "/api/health") return send(res, 200, { ok: true, local: true });
   if (url.pathname === "/api/models") return send(res, 200, MODELS);
+  if (url.pathname === "/api/preview") { // the parsed paper at a glance, for the waiting panel; only for a paper in the queue
+    const job = jobs.findLast(j => j.id === url.searchParams.get("id") && j.paperTokens);
+    if (!job) return send(res, 404, { error: "No parsed paper for that id." });
+    try { return send(res, 200, paperPreview(await readFile(join(workDir, name(job.id), "paper.md"), "utf8"))); }
+    catch { return send(res, 404, { error: "The parsed paper is gone." }); }
+  }
   if (url.pathname === "/api/jobs") return send(res, 200, jobs.map(({ log, ...j }) => ({ ...j, tail: j.status === "failed" ? log.slice(-600) : "" })));
   if (url.pathname.startsWith("/api/") && req.method === "POST") {
     if (!allowed(req)) return send(res, 403, { error: "Requests are only accepted from this library page." });
-    const body = await readBody(req), id = cleanId(body.id);
-    if (!ARXIV_ID.test(id)) return send(res, 400, { error: "That is not an arXiv id or link." });
-    const job = jobs.findLast(j => j.id === id && active(j));
-    if (url.pathname === "/api/sketch") {
+    if (url.pathname === "/api/upload") { // the raw PDF bytes; its file name in x-filename (URI-encoded)
+      const chunks = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > MAX_UPLOAD) return send(res, 413, { error: `That file is over ${MAX_UPLOAD / 1e6} MB.` }); chunks.push(c); }
+      const bytes = Buffer.concat(chunks);
+      if (bytes.subarray(0, 5).toString() !== "%PDF-") return send(res, 400, { error: "That file is not a PDF." });
+      let filename = "paper.pdf"; try { filename = decodeURIComponent(req.headers["x-filename"] || "") || filename; } catch {}
+      const id = uploadId(filename, bytes);
       if (existsSync(fileFor(id))) return send(res, 409, { error: "Already sketched.", id });
-      if (!job) jobs.push({ id, status: "queued", queued: new Date().toISOString(), log: "" });
+      if (!jobs.some(j => j.id === id && active(j))) {
+        await mkdir(join(workDir, id), { recursive: true });
+        await writeFile(join(workDir, id, "paper.pdf"), bytes);
+        jobs.push({ id, upload: true, source: filename, title: filename.replace(/\.pdf$/i, ""), key: String(++seq), status: "queued", queued: new Date().toISOString(), log: "" });
+      }
       pump(); return send(res, 202, { id });
     }
+    const body = await readBody(req);
+    if (url.pathname === "/api/sketch") {
+      const c = classify(body.id);
+      if (c.error) return send(res, 400, { error: c.error });
+      if (existsSync(fileFor(c.id))) return send(res, 409, { error: "Already sketched.", id: c.id });
+      if (!jobs.some(j => j.id === c.id && active(j))) jobs.push({ ...c, key: String(++seq), status: "queued", queued: new Date().toISOString(), log: "" });
+      pump(); return send(res, 202, { id: c.id });
+    }
+    const id = String(body.id || ""), job = jobs.findLast(j => j.id === id && active(j)); // start/cancel name a job the server listed
     if (url.pathname === "/api/start") {
       const model = MODELS.find(m => m.id === body.model && m.ok);
       if (!job || job.status !== "ready") return send(res, 409, { error: "This paper isn't waiting to start." });

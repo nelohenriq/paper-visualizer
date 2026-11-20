@@ -1,0 +1,189 @@
+{
+  "title": "MIRIX-2.0: Multi-Agent Memory System",
+  "authors": ["Wei-Chieh Huang", "Weizhi Zhang", "Jiayan Nan", "Peng Xia", "Yu Wang"],
+  "venue": "arXiv 2611.12068",
+  "url": "https://arxiv.org/abs/2611.12068",
+  "tldr": "Keep complete typed memory records as the source of truth, index them with a citation-carrying hypergraph that is searched under fixed budgets, and consolidate offline without rewriting records: this beats the compared memory systems on most QA benchmarks and helps agents reuse skills.",
+  "categories": ["cs.CL"],
+  "suggestions": [
+    {"title": "Less Context, More Accuracy: A Bi-Temporal Memory Engine for LLM Agents Where a Lean Retrieved Context Beats the Full History", "url": "https://arxiv.org/abs/2606.09900", "year": 2026},
+    {"title": "MemOps: Benchmarking Lifecycle Memory Operations in Long-Horizon Conversations", "url": "https://arxiv.org/abs/2607.12893", "year": 2026},
+    {"title": "Beyond RAG for Agent Memory: Retrieval by Decoupling and Aggregation", "url": "https://arxiv.org/abs/2602.02007", "year": 2026},
+    {"title": "SAGE: A Self-Evolving Agentic Graph-Memory Engine for Structure-Aware Associative Memory", "url": "https://arxiv.org/abs/2605.12061", "year": 2026},
+    {"title": "Storage Is Not Memory: A Retrieval-Centered Architecture for Agent Recall", "url": "https://arxiv.org/abs/2605.04897", "year": 2026}
+  ],
+  "motifs": ["graph", "database", "cycle", "network", "layers"],
+  "scoreboard": [
+    {"value": "91.4%", "label": "LoCoMo accuracy", "note": "full system (M2); HyperMem 91.0% in the authors' own run (Table 1)"},
+    {"value": "72.6%", "label": "LongMemEval-S accuracy", "note": "14.3 points above HyperMem's 58.3% (Table 8)"},
+    {"value": "83.0% / 71.0%", "label": "SHDocQA / MHDocQA", "note": "31.0 and 22.0 points above HyperMem, AutoDream off (Table 8)"},
+    {"value": "76.4%", "label": "ALFWorld success, GPT-6 Luna", "note": "vs 73.6% AWM and 69.4% no memory (Table 4)"},
+    {"value": "49.2%", "label": "MetaClaw-Bench accuracy, GPT-5.2", "note": "vs 44.0% for MetaClaw Skills (Table 3)"},
+    {"value": "3.8–4.0×", "label": "slower document ingestion than flat memory", "note": "the price of building the graph (Table 12)"}
+  ],
+  "bigPicture": [
+    {"label": "Problem", "text": "Agent memory must be accurate, practical and efficient at once, but each existing family gives one up."},
+    {"label": "Key idea", "text": "Store full records as the system of record; the graph is only an index that cites them."},
+    {"label": "Method", "text": "Six typed writers, an n-ary provenance hypergraph, budgeted graph-first retrieval, offline AutoDream."},
+    {"label": "Result", "text": "Top accuracy on four of five QA benchmarks and the highest mean success among memory methods on ALFWorld and WebShop, with no fine-tuning."}
+  ],
+  "panels": [
+    {
+      "title": "Typed evidence plane",
+      "ref": "§2.2, Fig. 1, Eq. 2",
+      "flow": [
+        {"label": "Input", "text": "Stream of conversational or multimodal inputs for user u."},
+        {"label": "Router", "text": "Meta Memory Manager picks which memory types to update."},
+        {"label": "Writers", "text": "Six types: Core, Episodic, Semantic, Procedural, Resource, Knowledge Vault."},
+        {"label": "Commit", "text": "Record goes to the vector database before any graph work."}
+      ],
+      "notes": [
+        "Each type has its own writer, schema and update operations",
+        "Only episodic and semantic records are indexed by the hypergraph",
+        "Records keep names, counts and dates, so details survive consolidation",
+        "A failed graph write never rolls back a stored memory",
+        "Sensitive verbatim values go to a Knowledge Vault the graph does not index (Ethics statement)"
+      ],
+      "equations": ["m=(i,k,y,\\tau_{e},\\tau_{m},\\rho,\\mathbf{z})"]
+    },
+    {
+      "title": "Provenance n-ary hypergraph",
+      "ref": "§2.3, Eq. 3–7",
+      "flow": [
+        {"label": "Extract", "text": "Frames from each episodic/semantic record, plus one bounded repair call."},
+        {"label": "Canonicalize", "text": "Nearest existing anchors proposed; one LLM call confirms same-entity."},
+        {"label": "Admit", "text": "Deterministic gate rejects generic terms and caps anchors per record."},
+        {"label": "Upsert", "text": "Frame stored with citations to its source rows."}
+      ],
+      "notes": [
+        "Graph = anchors (entities), fact frames and role-typed edges",
+        "A frame is an n-ary fact, e.g. one flight with agent, origin, destination, carrier, companion, not several triples",
+        "Dates, prices and counts stay as literals on the frame",
+        "A frame needs at least two distinct anchors to be materialized",
+        "Embeddings propose merges but never authorize one alone",
+        "Semantic frames accumulate citations on one node; episodic frames add an occurrence key (event time, else memory id), so two undated similar events stay separate"
+      ],
+      "equations": [
+        "G_{u}=(\\mathcal{A}_{u},\\mathcal{F}_{u},\\mathcal{E}_{u})",
+        "\\operatorname{id}_{S}(f)=H(u,p,\\sigma(f))",
+        "\\operatorname{id}_{E}(f)=H(u,p,\\sigma(f),\\chi(f))"
+      ]
+    },
+    {
+      "title": "Graph-owned budgeted retrieval",
+      "ref": "§2.4, Table 6, Eq. 9–11",
+      "flow": [
+        {"label": "Plan", "text": "Deterministic planner picks an operator and two row budgets."},
+        {"label": "Enter", "text": "Recall 15 anchors by name; score and keep the top 15."},
+        {"label": "Expand", "text": "Base-recall lane and relation-citation lane (frames capped at 240)."},
+        {"label": "Fuse", "text": "Cited rows first, then base rows, no duplicates."},
+        {"label": "Verify", "text": "Rule-based check may trigger one more search and one rewrite."}
+      ],
+      "notes": [
+        "Candidates must enter through the graph; the vector DB only dereferences selected ids",
+        "Only a graph read that raises an error falls back to direct evidence retrieval",
+        "Budgets grow with the operator, from 6 base / 4 cited rows (single) to 8 / 12 (count)",
+        "Answer gets graph facts together with the rows they cite",
+        "The answering agent may call the retriever up to five times; verification runs in the agent, not the memory server"
+      ],
+      "equations": ["s_{A}(a,q)=s_{\\mathrm{vec}}+s_{\\mathrm{exact}}+s_{\\mathrm{lex}}+s_{\\mathrm{pred}}+s_{\\mathrm{spec}}-s_{\\mathrm{hub}}"]
+    },
+    {
+      "title": "AutoDream: offline consolidation",
+      "ref": "§2.5, Eq. 12–13, Fig. 3",
+      "flow": [
+        {"label": "Frontier", "text": "Anchors from newly written semantic rows only."},
+        {"label": "Pairs", "text": "4 nearest names, cosine ≥ 0.86, same safe type."},
+        {"label": "Judge", "text": "LLM decides same entity; negatives are cached."},
+        {"label": "Merge", "text": "Union citations, rewire frames; stored rows untouched."}
+      ],
+      "notes": [
+        "Semantic: merges identities, never rewrites evidence, so cost tracks new activity not total memory",
+        "Safe types: person, organization, location, object, concept; episodic-only anchors and fact nodes are excluded",
+        "Procedural: starts in the background once five task sessions are pending",
+        "A distiller judges each session from transcript quotes into lessons to reuse and mistakes to avoid",
+        "A curator creates, edits or deletes skills; a citation is kept only if its quote checks out"
+      ],
+      "equations": ["\\operatorname{Dream}(P_{u},G_{u};\\Delta_{u})=(P_{u},\\widetilde{G}_{u})"]
+    },
+    {
+      "title": "Experimental setup",
+      "ref": "§3.1",
+      "notes": [
+        "M0 = flat memory (MIRIX-1.0); M1 = graph, AutoDream off; M2 = graph + AutoDream",
+        "Document QA and timings use M1; MemoryCD does not identify its configuration",
+        "User memory: gpt-4.1-mini answerer and extractor, text-embedding-3-small; LoCoMo and LongMemEval-S judged by gpt-4o-mini, majority of 3",
+        "Baselines: mem0, A-Mem, MemoryBank, Graphiti, HyperMem",
+        "Agent tasks: ALFWorld (39 train, 134 held-out episodes) and WebShop (40 train, 140 test), three runs each"
+      ]
+    },
+    {
+      "title": "User memory results",
+      "ref": "§3.2, Table 1, Table 2, Table 8, Fig. 4–5",
+      "notes": [
+        "LoCoMo: M0 85.7 → M1 88.4 → M2 91.4; multi-hop gains most from the graph (+5.7)",
+        "LongMemEval-S: 58.8 → 70.0 → 72.6; the graph adds 11.2, AutoDream 2.6",
+        "Document QA (M1): 83.0 SHDoc, 71.0 MHDoc, but 64.8 on DetectiveQA, below MemoryBank 67.6 and HyperMem 66.2",
+        "HyperMem still beats it on LoCoMo open-domain and single-hop (Table 1)",
+        "MemoryCD cross-domain summarization: best on all four metrics (R-L .1510 vs .1430 for RAG)"
+      ]
+    },
+    {
+      "title": "Agent memory results",
+      "ref": "§3.3, Table 3, Table 4, Fig. 6–7",
+      "notes": [
+        "ALFWorld GPT-6 Luna: 76.4 ± 6.2 vs AWM 73.6, ReasoningBank 66.9, no memory 69.4",
+        "Gains are uneven: Clean 60.2 → 74.2 and Heat 47.8 → 73.9; Pick, Look and Pick Two stay below no memory",
+        "WebShop: 37.4 ± 2.1 vs AWM 36.0, no memory 31.9, ReasoningBank 25.7",
+        "MetaClaw-Bench GPT-5.2: 49.2 acc and 27.7 completion vs 44.0 and 17.1",
+        "MetaClaw with Qwen3.6-35B-A3B: 52.7 vs 51.8, completion tied at 30.8",
+        "Large run-to-run spread means no stable edge over AWM is established"
+      ]
+    },
+    {
+      "title": "Cost: time and tokens",
+      "ref": "§3.4, Table 4, Table 12, Fig. 8",
+      "notes": [
+        "M1 answers faster than HyperMem on all five timed benchmarks (e.g. SHDocQA 5.45 s vs 10.55 s)",
+        "LoCoMo ingestion 21,416 s vs 69,467 s for HyperMem",
+        "Document ingestion is 3.8–4.0× slower than M0 and 3.4–5.0× slower than HyperMem",
+        "DetectiveQA uses more answer tokens: 1.16M vs 0.35M",
+        "WebShop: fewest training and test tokens among memory methods (1.815M / 4.975M)",
+        "ALFWorld: highest test tokens among memory methods (3.813M)",
+        "AutoDream (M2) is not timed"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "LoCoMo accuracy (%) by question type, 1,540 non-adversarial questions",
+    "ref": "Table 1",
+    "columns": ["Method", "Overall", "Multi-hop", "Temporal", "Open", "Single-hop"],
+    "rows": [
+      ["mem0", "82.9", "80.5", "80.4", "66.7", "86.6"],
+      ["HyperMem", "91.0", "91.1", "84.4", "76.0", "95.2"],
+      ["MIRIX-1.0 (M0)", "85.7", "83.3", "85.0", "70.8", "88.3"],
+      ["MIRIX-2.0 (M1, graph)", "88.4", "89.0", "86.0", "71.9", "91.1"],
+      ["MIRIX-2.0 (M2, graph + dream)", "91.4", "91.8", "89.4", "74.0", "94.1"]
+    ],
+    "highlight": 4
+  },
+  "limitations": [
+    "Ablations add components in groups, so n-ary frames, cited rows, occurrence identities, verification and the procedural judge, distiller and curator are not isolated; the explanations are interpretations.",
+    "User-memory results are single runs, partly scored by an LLM judge; agent results use three runs with large spreads; some baselines are values reported by their authors.",
+    "Document QA and all timings use M1; the full system with AutoDream is not timed, and retrieval bounds are not shown against latency as history grows.",
+    "DetectiveQA is below two baselines, and no error analysis separates missed evidence from reasoning failures.",
+    "No merge precision, source-detail retention or skill provenance coverage is measured.",
+    "The authors' own HyperMem LoCoMo run (91.0%) is lower than the 92.7% it reports, so the 0.4-point LoCoMo lead is narrow (§3.2)."
+  ],
+  "glossary": [
+    {"term": "Evidence plane", "def": "The typed stores of full records in a vector database; the system of record."},
+    {"term": "Anchor", "def": "A canonical entity or concept node in the hypergraph, with the ids of rows that mention it."},
+    {"term": "N-ary frame", "def": "One reified fact linking several anchors by roles, with literals and citations to source rows."},
+    {"term": "Provenance", "def": "Every graph fact cites the stored rows it was extracted from."},
+    {"term": "AutoDream", "def": "Offline consolidation: merges duplicate semantic anchors and distills task sessions into skills."},
+    {"term": "Occurrence identity", "def": "Rule that keeps two similar-sounding events apart unless they share an event time."},
+    {"term": "Procedural memory", "def": "Stored skills and routines an agent reuses on later tasks."},
+    {"term": "M0 / M1 / M2", "def": "Flat memory; graph without AutoDream; graph with AutoDream."},
+    {"term": "HyperMem", "def": "Hypergraph conversation memory and the strongest baseline in the paper."}
+  ]
+}
