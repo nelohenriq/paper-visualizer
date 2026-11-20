@@ -14,17 +14,25 @@
   --warn: #ffe3e3;       /* limitation sticky */
   --mark: #ffec99;       /* highlighter */
   --well: #f1f3f5;       /* equation well */
+  --dot: #d9dde3;        /* canvas dot grid */
   --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --canvas: #121212; --ink: #e3e3e8; --muted: #a2a6b0; --red: #ff6b6b; --green: #69db7c; --blue: #74c0fc;
-    --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; color-scheme: dark; }
+    --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; --dot: #2a2c31; color-scheme: dark; }
 }
 :root[data-theme="dark"] { --canvas: #121212; --ink: #e3e3e8; --muted: #a2a6b0; --red: #ff6b6b; --green: #69db7c; --blue: #74c0fc;
-  --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; color-scheme: dark; }
+  --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; --dot: #2a2c31; color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { background: var(--canvas); color: var(--ink); font: 17px/1.45 var(--hand); }
+body { position: relative; isolation: isolate; color: var(--ink); font: 17px/1.45 var(--hand);
+  background-color: var(--canvas); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px); background-size: 26px 26px; }
+/* subject doodles: margins on wide screens, a cluster beside the title; never on phones */
+#bg { position: absolute; left: 0; top: 0; width: 100%; z-index: -1; pointer-events: none; overflow: hidden; }
+#bg svg { position: absolute; overflow: visible; }
+.hero-art { position: absolute; right: 0; top: 0; width: 330px; height: 250px; pointer-events: none; }
+@media (max-width: 1080px) { .hero-art { display: none; } }
+header { position: relative; }
 main { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding-block: 36px 96px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 section, header, .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
@@ -42,6 +50,7 @@ a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 /* header */
 header { gap: 18px; }
 h1 { font-size: clamp(2.4rem, 7vw, 5.2rem); max-width: 18ch; }
+@media (min-width: 1081px) { header > :not(.hero-art) { max-width: calc(100% - 350px); } }
 h1 span { background: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 92%, transparent 92%); }
 .byline { margin: 0; color: var(--muted); }
 .tldr { max-width: 62ch; padding: 18px 22px 20px; font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.4; transform: rotate(-.6deg); }
@@ -116,6 +125,7 @@ dd { margin: 2px 0 0; font-size: 16px; }
 <script type="application/json" id="paper">__PAPER_JSON__</script>
 <script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>/*__DOODLES__*/</script>
 <script>
 (function () {
   "use strict";
@@ -136,6 +146,10 @@ dd { margin: 2px 0 0; font-size: 16px; }
     opt("url", v => typeof v === "string" && /^https?:\/\//.test(v), "url must start with http:// or https://");
     opt("scoreboard", v => Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(x => x && str(x.value) && str(x.label) && (x.note === undefined || str(x.note))),
       "scoreboard must be 1–6 entries of {value, label, note?} strings");
+    const MOTIFS = ["network", "matrix", "tokens", "chart", "bars", "graph", "atom", "molecule", "dna", "wave", "gear", "layers",
+      "magnifier", "bulb", "database", "cycle", "eye", "document", "sigma", "integral", "theta"];
+    opt("motifs", v => Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(m => MOTIFS.includes(m)),
+      "motifs must be 1–6 names from: " + MOTIFS.join(", "));
     const steps = (v, where) => Array.isArray(v) && v.every((s, i) => s && str(s.label) || (e.push(`${where}[${i}].label must be a non-empty string`), true));
     if (!Array.isArray(d.bigPicture) || d.bigPicture.length < 3 || d.bigPicture.length > 6) e.push("bigPicture must have 3–6 stages");
     else steps(d.bigPicture, "bigPicture");
@@ -230,6 +244,7 @@ dd { margin: 2px 0 0; font-size: 16px; }
 
   try {
     app.append(h("header", {},
+      h("div", { class: "hero-art", "aria-hidden": "true" }),
       h("h1", {}, h("span", {}, d.title || "Untitled paper")),
       h("p", { class: "byline" }, [d.authors?.join(", "), d.venue].filter(Boolean).join(". "),
         typeof d.url === "string" && /^https?:\/\//.test(d.url) ? [" ", h("a", { href: d.url, target: "_blank", rel: "noopener" }, "Read the paper")] : null),
@@ -294,6 +309,53 @@ dd { margin: 2px 0 0; font-size: 16px; }
     g.append(rc.rectangle(x, y, w, hgt, { ...o, ...fill, stroke: "none" }));
     svg.append(g, rc.rectangle(x, y, w, hgt, o));
   }
+  const DOODLES = makeDoodles(s); // doodles.js, inlined by build.mjs
+  // seeded random so each paper gets its own, stable arrangement
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const hash = str => [...str].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261);
+  const COLS = ["blue", "violet", "green", "yellow", "cyan", "red"];
+
+  function doodle(parent, name, x, y, S, deg, color, opacity, seed) {
+    const svg = s("svg", { width: S, height: S, style: `left:${x}px;top:${y}px;transform:rotate(${deg}deg);opacity:${opacity}` });
+    const rc = rough.svg(svg), g = s("g");
+    (DOODLES[name] || DOODLES.network)(rc, g, S, { stroke: color, strokeWidth: 1.6, roughness: 1.3, bowing: 1.2, seed, bg: css("--canvas") });
+    svg.append(g); parent.append(svg);
+  }
+
+  function drawBackground() {
+    let bg = document.getElementById("bg");
+    if (!bg) { bg = h("div", { id: "bg", "aria-hidden": "true" }); document.body.prepend(bg); }
+    bg.replaceChildren();
+    const motifs = (Array.isArray(d.motifs) && d.motifs.length ? d.motifs : ["network", "chart", "sigma"]).filter(m => DOODLES[m]);
+    const rand = rng(hash(d.title || "paper")), W = document.documentElement.clientWidth;
+    const hero = document.querySelector(".hero-art");
+    if (hero && hero.offsetWidth) { // a cluster of the first motifs beside the title
+      hero.replaceChildren();
+      [[150, 10, 0, 130], [60, 120, 1, 105], [215, 140, 2, 95]].forEach(([x, y, i, S], k) =>
+        doodle(hero, motifs[i % motifs.length], x, y, S, (rand() - .5) * 16, css("--" + COLS[(k + 1) % COLS.length]), .85, 900 + k));
+    }
+    // rule: doodles never sit under content
+    const H = app.offsetTop + app.offsetHeight;
+    bg.style.height = H + "px";
+    // every section heading: a small doodle in the empty space at the right end of its line, at any width
+    const right = app.getBoundingClientRect().right + scrollX - parseFloat(getComputedStyle(app).paddingRight);
+    const hs = W < 760 ? 48 : 72;
+    document.querySelectorAll("main h2").forEach((h2, k) => {
+      const r = h2.getBoundingClientRect();
+      doodle(bg, motifs[(k + 3) % motifs.length], right - hs - 4, r.top + scrollY + r.height / 2 - hs / 2, hs, (rand() - .5) * 14,
+        css("--" + COLS[(k + 2) % COLS.length]), .8, 500 + k);
+    });
+    // page margins, only where there is room for them
+    const margin = (W - Math.min(1240, W)) / 2;
+    if (margin < 150) return;
+    const S = Math.min(140, margin - 30);
+    let i = 0;
+    for (let y = 420; y < H - S; y += 330 + rand() * 120, i++) {
+      const x = (i % 2 ? W - margin / 2 : margin / 2) - S / 2 + (rand() - .5) * 30;
+      doodle(bg, motifs[i % motifs.length], x, y, S, (rand() - .5) * 24, css("--" + COLS[i % COLS.length]), .42, 100 + i);
+    }
+  }
+
   function arrow(rc, g, x1, y1, x2, y2, o) {
     g.append(rc.line(x1, y1, x2, y2, o));
     const a = Math.atan2(y2 - y1, x2 - x1), L = 13;
@@ -303,6 +365,7 @@ dd { margin: 2px 0 0; font-size: 16px; }
   function draw() {
     if (!window.rough) return; // shortcut: without rough.js the page stays readable, just unsketched
     const ink = css("--ink"), base = { stroke: ink, roughness: 1.2, bowing: 1.2 };
+    drawBackground();
     const hachure = c => ({ fill: css("--" + c), fillStyle: "hachure", hachureGap: 7, hachureAngle: -41, fillWeight: 1.1 });
     let seed = 1;
 

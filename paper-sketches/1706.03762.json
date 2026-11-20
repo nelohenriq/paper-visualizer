@@ -4,6 +4,7 @@
   "venue": "arXiv 1706.03762v7 · NIPS 2017 · Google Brain / Google Research",
   "url": "https://arxiv.org/abs/1706.03762",
   "tldr": "A translation model built only from attention, with no recurrence and no convolution, beats the previous best results (ensembles included) at a fraction of the training cost.",
+  "motifs": ["matrix", "tokens", "network", "layers", "wave"],
   "scoreboard": [
     {"value": "28.4", "label": "BLEU, English → German", "note": "more than 2 BLEU above the best ensembles (Table 2)"},
     {"value": "41.8", "label": "BLEU, English → French", "note": "new single-model state of the art (Table 2)"},

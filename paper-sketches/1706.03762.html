@@ -14,17 +14,25 @@
   --warn: #ffe3e3;       /* limitation sticky */
   --mark: #ffec99;       /* highlighter */
   --well: #f1f3f5;       /* equation well */
+  --dot: #d9dde3;        /* canvas dot grid */
   --hand: "Kalam", "Segoe Print", "Comic Sans MS", cursive;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --canvas: #121212; --ink: #e3e3e8; --muted: #a2a6b0; --red: #ff6b6b; --green: #69db7c; --blue: #74c0fc;
-    --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; color-scheme: dark; }
+    --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; --dot: #2a2c31; color-scheme: dark; }
 }
 :root[data-theme="dark"] { --canvas: #121212; --ink: #e3e3e8; --muted: #a2a6b0; --red: #ff6b6b; --green: #69db7c; --blue: #74c0fc;
-  --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; color-scheme: dark; }
+  --yellow: #ffd43b; --violet: #b197fc; --cyan: #66d9e8; --note: #3d3712; --warn: #421d1d; --mark: #5c4a00; --well: #1e1f22; --dot: #2a2c31; color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
-body { background: var(--canvas); color: var(--ink); font: 17px/1.45 var(--hand); }
+body { position: relative; isolation: isolate; color: var(--ink); font: 17px/1.45 var(--hand);
+  background-color: var(--canvas); background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px); background-size: 26px 26px; }
+/* subject doodles: margins on wide screens, a cluster beside the title; never on phones */
+#bg { position: absolute; left: 0; top: 0; width: 100%; z-index: -1; pointer-events: none; overflow: hidden; }
+#bg svg { position: absolute; overflow: visible; }
+.hero-art { position: absolute; right: 0; top: 0; width: 330px; height: 250px; pointer-events: none; }
+@media (max-width: 1080px) { .hero-art { display: none; } }
+header { position: relative; }
 main { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding-block: 36px 96px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 section, header, .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
@@ -42,6 +50,7 @@ a:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 /* header */
 header { gap: 18px; }
 h1 { font-size: clamp(2.4rem, 7vw, 5.2rem); max-width: 18ch; }
+@media (min-width: 1081px) { header > :not(.hero-art) { max-width: calc(100% - 350px); } }
 h1 span { background: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 92%, transparent 92%); }
 .byline { margin: 0; color: var(--muted); }
 .tldr { max-width: 62ch; padding: 18px 22px 20px; font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.4; transform: rotate(-.6deg); }
@@ -113,9 +122,100 @@ dd { margin: 2px 0 0; font-size: 16px; }
 
 <main id="app"></main>
 
-<script type="application/json" id="paper">{"title":"Attention Is All You Need","authors":["Ashish Vaswani","Noam Shazeer","Niki Parmar","Jakob Uszkoreit","Llion Jones","Aidan N. Gomez","Łukasz Kaiser","Illia Polosukhin"],"venue":"arXiv 1706.03762v7 · NIPS 2017 · Google Brain / Google Research","url":"https://arxiv.org/abs/1706.03762","tldr":"A translation model built only from attention, with no recurrence and no convolution, beats the previous best results (ensembles included) at a fraction of the training cost.","scoreboard":[{"value":"28.4","label":"BLEU, English → German","note":"more than 2 BLEU above the best ensembles (Table 2)"},{"value":"41.8","label":"BLEU, English → French","note":"new single-model state of the art (Table 2)"},{"value":"3.5 days","label":"to train the big model","note":"on 8 P100 GPUs; the base model takes 12 hours (§5.2)"},{"value":"\u003c ¼","label":"of the previous best's training cost","note":"English → French (§6.1)"},{"value":"92.7","label":"F1 on English parsing","note":"semi-supervised, with no task-specific tuning (Table 4)"}],"bigPicture":[{"label":"Problem","text":"RNNs read tokens one after another, so training can't be parallelised within a sentence and distant words are many steps apart."},{"label":"Key idea","text":"Drop recurrence and convolution entirely: every position attends to every other position directly."},{"label":"Method","text":"The Transformer: an encoder and a decoder, each 6 layers of multi-head self-attention plus a feed-forward network."},{"label":"Result","text":"28.4 BLEU EN→DE (over 2 BLEU above the best, ensembles included) and 41.8 EN→FR, trained in 3.5 days on 8 GPUs."}],"panels":[{"title":"The architecture","ref":"§3, §3.1, Fig. 1","flow":[{"label":"Embed + position","text":"tokens → vectors, plus positional encoding"},{"label":"Encoder ×6","text":"self-attention → feed-forward"},{"label":"Decoder ×6","text":"masked self-attention → attention over encoder → feed-forward"},{"label":"Linear + softmax","text":"next-token probabilities"}],"equations":["\\mathrm{LayerNorm}(x + \\mathrm{Sublayer}(x))"],"notes":["Encoder and decoder are each a stack of N = 6 identical layers","Every sub-layer has a residual connection followed by layer normalisation (formula above)","All sub-layers and embeddings output vectors of size d_model = 512","Decoder self-attention is masked and outputs are shifted by one, so position i only sees positions before i","Auto-regressive: generates the output one symbol at a time"]},{"title":"Scaled dot-product attention","ref":"§3.2.1, Fig. 2 (left), Eq. 1","flow":[{"label":"Q · Kᵀ","text":"compare each query with all keys"},{"label":"÷ √d_k","text":"scale down"},{"label":"mask","text":"decoder only: block future positions (−∞)"},{"label":"softmax · V","text":"weighted sum of values"}],"equations":["\\mathrm{Attention}(Q,K,V) = \\mathrm{softmax}\\!\\left(\\frac{QK^{T}}{\\sqrt{d_k}}\\right)V"],"notes":["Queries and keys have dimension d_k; values have dimension d_v","Why scale: for large d_k the dot products grow large (variance d_k) and push softmax into regions with tiny gradients","Dot-product beats additive attention in practice: faster and more memory-efficient via optimised matrix multiplication","Without scaling, additive attention outperforms dot-product for larger d_k"]},{"title":"Multi-head attention","ref":"§3.2.2, §3.2.3, Fig. 2 (right)","equations":["\\mathrm{MultiHead}(Q,K,V) = \\mathrm{Concat}(\\mathrm{head}_1,\\dots,\\mathrm{head}_h)\\,W^{O}","\\mathrm{head}_i = \\mathrm{Attention}(QW_i^{Q},\\, KW_i^{K},\\, VW_i^{V})"],"notes":["h = 8 heads run in parallel, each with d_k = d_v = d_model / h = 64","Total cost is similar to one full-size head","Lets the model attend to different representation subspaces at different positions; a single head averages this away","Used three ways: encoder self-attention, masked decoder self-attention, and encoder–decoder attention (queries from decoder, keys and values from encoder)"]},{"title":"Feed-forward and embeddings","ref":"§3.3, §3.4, Eq. 2","equations":["\\mathrm{FFN}(x) = \\max(0,\\, xW_1 + b_1)\\,W_2 + b_2"],"notes":["Applied to each position separately and identically: two linear layers with a ReLU between","Inner size d_ff = 2048; input and output size d_model = 512","Equivalent to two convolutions with kernel size 1; parameters differ from layer to layer","Input embeddings, output embeddings and the pre-softmax linear layer share one weight matrix","Embedding weights are multiplied by √d_model"]},{"title":"Positional encoding","ref":"§3.5, Table 3 (E)","equations":["PE_{(pos,\\,2i)} = \\sin\\!\\left(pos / 10000^{2i/d_{model}}\\right)","PE_{(pos,\\,2i+1)} = \\cos\\!\\left(pos / 10000^{2i/d_{model}}\\right)"],"notes":["No recurrence or convolution, so word order must be injected explicitly","Added to the input embeddings at the bottom of both stacks (same size d_model)","Each dimension is a sinusoid; wavelengths form a geometric progression from 2π to 10000·2π","Chosen because PE at pos + k is a linear function of PE at pos, which should make relative positions easy to learn","Learned position embeddings gave nearly identical results (25.7 vs 25.8 dev BLEU); sinusoids kept because they may extrapolate to longer sequences"]},{"title":"Why self-attention","ref":"§4, Table 1","flow":[{"label":"Self-attention","text":"O(n²·d) per layer · O(1) sequential · path O(1)"},{"label":"Recurrent","text":"O(n·d²) per layer · O(n) sequential · path O(n)"},{"label":"Convolutional","text":"O(k·n·d²) per layer · O(1) sequential · path O(log_k n)"}],"notes":["Three criteria: compute per layer, how much can run in parallel, and path length between distant positions","Shorter paths make long-range dependencies easier to learn","Self-attention is cheaper than recurrence when sequence length n \u003c representation size d, the usual case for sentences","Restricted self-attention over a neighbourhood r gives path O(n/r); left for future work","Side benefit: attention heads are inspectable and appear to learn syntactic and semantic roles (appendix, Figs. 3–5)"]},{"title":"Training setup","ref":"§5.1–5.4, Eq. 3","equations":["lrate = d_{model}^{-0.5} \\cdot \\min\\!\\left(step^{-0.5},\\; step \\cdot warmup^{-1.5}\\right)"],"notes":["WMT 2014 EN–DE: about 4.5M sentence pairs, byte-pair encoding, shared vocabulary of about 37,000 tokens","WMT 2014 EN–FR: 36M sentences, 32,000 word-piece vocabulary","Batches of about 25,000 source + 25,000 target tokens","One machine, 8 NVIDIA P100 GPUs: base 100,000 steps (12 h, 0.4 s/step); big 300,000 steps (3.5 days, 1.0 s/step)","Adam (β₁ = 0.9, β₂ = 0.98, ε = 10⁻⁹); learning rate warms up for 4,000 steps, then decays with 1/√step","Regularisation: residual dropout P_drop = 0.1 (base); label smoothing ε_ls = 0.1 hurts perplexity but improves BLEU"]},{"title":"Ablations and parsing","ref":"§6.1–6.3, Tables 3–4","notes":["Decoding: beam size 4, length penalty α = 0.6; averaged last 5 (base) or 20 (big) checkpoints","One attention head is 0.9 BLEU worse than the best setting; too many heads also hurt","Smaller attention key size d_k hurts quality, so the compatibility function matters","Bigger models are better and dropout clearly helps against overfitting","Big model (d_model 1024, d_ff 4096, 16 heads, P_drop 0.3): 26.4 dev BLEU vs 25.8 for base","English constituency parsing with a 4-layer Transformer: 91.3 F1 (WSJ only, 40K sentences) and 92.7 F1 (semi-supervised); the paper says this beats all prior models except the Recurrent Neural Network Grammar (93.3), though Table 4 also lists a multi-task model at 93.0"]}],"results":{"caption":"WMT 2014 newstest2014 translation quality (BLEU, higher is better) and estimated training cost.","ref":"Table 2","columns":["Model","EN→DE BLEU","EN→FR BLEU","Training cost (FLOPs) EN→DE / EN→FR"],"rows":[["GNMT + RL","24.6","39.92","2.3·10¹⁹ / 1.4·10²⁰"],["ConvS2S","25.16","40.46","9.6·10¹⁸ / 1.5·10²⁰"],["MoE","26.03","40.56","2.0·10¹⁹ / 1.2·10²⁰"],["GNMT + RL Ensemble","26.30","41.16","1.8·10²⁰ / 1.1·10²¹"],["ConvS2S Ensemble","26.36","41.29","7.7·10¹⁹ / 1.2·10²¹"],["Transformer (base)","27.3","38.1","3.3·10¹⁸"],["Transformer (big)","28.4","41.8","2.3·10¹⁹"]],"highlight":6},"limitations":["Self-attention cost grows with n², so very long inputs (images, audio, video) need restricted attention, which is left for future work (§4, §7)","Generation is still auto-regressive, one token at a time; making it less sequential is named as a goal (§7)","Evaluated on two translation pairs and one parsing task only","On parsing it still trails the generative Recurrent Neural Network Grammar (92.7 vs 93.3 F1, Table 4)","Smaller d_k hurts, suggesting dot product may not be the best compatibility function (§6.2)","§6.1 reports 41.0 BLEU for EN→FR big, while the abstract and Table 2 report 41.8 (not stated in the paper: an inconsistency in v7)"],"glossary":[{"term":"Sequence transduction","def":"Turning one sequence into another, e.g. a sentence into its translation."},{"term":"Self-attention","def":"Each position builds its new representation as a weighted mix of all positions in the same sequence."},{"term":"Query, key, value","def":"A query is compared with every key; the match scores weight the values that get summed."},{"term":"Encoder–decoder attention","def":"Decoder positions look at the encoder's output to decide what to translate next."},{"term":"Auto-regressive","def":"Each output token is predicted from the tokens generated before it."},{"term":"Residual connection","def":"A layer's input is added back to its output, which eases training of deep stacks."},{"term":"BLEU","def":"Translation quality score from n-gram overlap with reference translations; higher is better."},{"term":"Byte-pair encoding","def":"Splits words into frequent sub-word pieces so rare words are still covered."},{"term":"Label smoothing","def":"Training targets are slightly softened so the model is less over-confident."},{"term":"d_model","def":"Width of every vector passed between layers: 512 in the base model."}]}</script>
+<script type="application/json" id="paper">{"title":"Attention Is All You Need","authors":["Ashish Vaswani","Noam Shazeer","Niki Parmar","Jakob Uszkoreit","Llion Jones","Aidan N. Gomez","Łukasz Kaiser","Illia Polosukhin"],"venue":"arXiv 1706.03762v7 · NIPS 2017 · Google Brain / Google Research","url":"https://arxiv.org/abs/1706.03762","tldr":"A translation model built only from attention, with no recurrence and no convolution, beats the previous best results (ensembles included) at a fraction of the training cost.","motifs":["matrix","tokens","network","layers","wave"],"scoreboard":[{"value":"28.4","label":"BLEU, English → German","note":"more than 2 BLEU above the best ensembles (Table 2)"},{"value":"41.8","label":"BLEU, English → French","note":"new single-model state of the art (Table 2)"},{"value":"3.5 days","label":"to train the big model","note":"on 8 P100 GPUs; the base model takes 12 hours (§5.2)"},{"value":"\u003c ¼","label":"of the previous best's training cost","note":"English → French (§6.1)"},{"value":"92.7","label":"F1 on English parsing","note":"semi-supervised, with no task-specific tuning (Table 4)"}],"bigPicture":[{"label":"Problem","text":"RNNs read tokens one after another, so training can't be parallelised within a sentence and distant words are many steps apart."},{"label":"Key idea","text":"Drop recurrence and convolution entirely: every position attends to every other position directly."},{"label":"Method","text":"The Transformer: an encoder and a decoder, each 6 layers of multi-head self-attention plus a feed-forward network."},{"label":"Result","text":"28.4 BLEU EN→DE (over 2 BLEU above the best, ensembles included) and 41.8 EN→FR, trained in 3.5 days on 8 GPUs."}],"panels":[{"title":"The architecture","ref":"§3, §3.1, Fig. 1","flow":[{"label":"Embed + position","text":"tokens → vectors, plus positional encoding"},{"label":"Encoder ×6","text":"self-attention → feed-forward"},{"label":"Decoder ×6","text":"masked self-attention → attention over encoder → feed-forward"},{"label":"Linear + softmax","text":"next-token probabilities"}],"equations":["\\mathrm{LayerNorm}(x + \\mathrm{Sublayer}(x))"],"notes":["Encoder and decoder are each a stack of N = 6 identical layers","Every sub-layer has a residual connection followed by layer normalisation (formula above)","All sub-layers and embeddings output vectors of size d_model = 512","Decoder self-attention is masked and outputs are shifted by one, so position i only sees positions before i","Auto-regressive: generates the output one symbol at a time"]},{"title":"Scaled dot-product attention","ref":"§3.2.1, Fig. 2 (left), Eq. 1","flow":[{"label":"Q · Kᵀ","text":"compare each query with all keys"},{"label":"÷ √d_k","text":"scale down"},{"label":"mask","text":"decoder only: block future positions (−∞)"},{"label":"softmax · V","text":"weighted sum of values"}],"equations":["\\mathrm{Attention}(Q,K,V) = \\mathrm{softmax}\\!\\left(\\frac{QK^{T}}{\\sqrt{d_k}}\\right)V"],"notes":["Queries and keys have dimension d_k; values have dimension d_v","Why scale: for large d_k the dot products grow large (variance d_k) and push softmax into regions with tiny gradients","Dot-product beats additive attention in practice: faster and more memory-efficient via optimised matrix multiplication","Without scaling, additive attention outperforms dot-product for larger d_k"]},{"title":"Multi-head attention","ref":"§3.2.2, §3.2.3, Fig. 2 (right)","equations":["\\mathrm{MultiHead}(Q,K,V) = \\mathrm{Concat}(\\mathrm{head}_1,\\dots,\\mathrm{head}_h)\\,W^{O}","\\mathrm{head}_i = \\mathrm{Attention}(QW_i^{Q},\\, KW_i^{K},\\, VW_i^{V})"],"notes":["h = 8 heads run in parallel, each with d_k = d_v = d_model / h = 64","Total cost is similar to one full-size head","Lets the model attend to different representation subspaces at different positions; a single head averages this away","Used three ways: encoder self-attention, masked decoder self-attention, and encoder–decoder attention (queries from decoder, keys and values from encoder)"]},{"title":"Feed-forward and embeddings","ref":"§3.3, §3.4, Eq. 2","equations":["\\mathrm{FFN}(x) = \\max(0,\\, xW_1 + b_1)\\,W_2 + b_2"],"notes":["Applied to each position separately and identically: two linear layers with a ReLU between","Inner size d_ff = 2048; input and output size d_model = 512","Equivalent to two convolutions with kernel size 1; parameters differ from layer to layer","Input embeddings, output embeddings and the pre-softmax linear layer share one weight matrix","Embedding weights are multiplied by √d_model"]},{"title":"Positional encoding","ref":"§3.5, Table 3 (E)","equations":["PE_{(pos,\\,2i)} = \\sin\\!\\left(pos / 10000^{2i/d_{model}}\\right)","PE_{(pos,\\,2i+1)} = \\cos\\!\\left(pos / 10000^{2i/d_{model}}\\right)"],"notes":["No recurrence or convolution, so word order must be injected explicitly","Added to the input embeddings at the bottom of both stacks (same size d_model)","Each dimension is a sinusoid; wavelengths form a geometric progression from 2π to 10000·2π","Chosen because PE at pos + k is a linear function of PE at pos, which should make relative positions easy to learn","Learned position embeddings gave nearly identical results (25.7 vs 25.8 dev BLEU); sinusoids kept because they may extrapolate to longer sequences"]},{"title":"Why self-attention","ref":"§4, Table 1","flow":[{"label":"Self-attention","text":"O(n²·d) per layer · O(1) sequential · path O(1)"},{"label":"Recurrent","text":"O(n·d²) per layer · O(n) sequential · path O(n)"},{"label":"Convolutional","text":"O(k·n·d²) per layer · O(1) sequential · path O(log_k n)"}],"notes":["Three criteria: compute per layer, how much can run in parallel, and path length between distant positions","Shorter paths make long-range dependencies easier to learn","Self-attention is cheaper than recurrence when sequence length n \u003c representation size d, the usual case for sentences","Restricted self-attention over a neighbourhood r gives path O(n/r); left for future work","Side benefit: attention heads are inspectable and appear to learn syntactic and semantic roles (appendix, Figs. 3–5)"]},{"title":"Training setup","ref":"§5.1–5.4, Eq. 3","equations":["lrate = d_{model}^{-0.5} \\cdot \\min\\!\\left(step^{-0.5},\\; step \\cdot warmup^{-1.5}\\right)"],"notes":["WMT 2014 EN–DE: about 4.5M sentence pairs, byte-pair encoding, shared vocabulary of about 37,000 tokens","WMT 2014 EN–FR: 36M sentences, 32,000 word-piece vocabulary","Batches of about 25,000 source + 25,000 target tokens","One machine, 8 NVIDIA P100 GPUs: base 100,000 steps (12 h, 0.4 s/step); big 300,000 steps (3.5 days, 1.0 s/step)","Adam (β₁ = 0.9, β₂ = 0.98, ε = 10⁻⁹); learning rate warms up for 4,000 steps, then decays with 1/√step","Regularisation: residual dropout P_drop = 0.1 (base); label smoothing ε_ls = 0.1 hurts perplexity but improves BLEU"]},{"title":"Ablations and parsing","ref":"§6.1–6.3, Tables 3–4","notes":["Decoding: beam size 4, length penalty α = 0.6; averaged last 5 (base) or 20 (big) checkpoints","One attention head is 0.9 BLEU worse than the best setting; too many heads also hurt","Smaller attention key size d_k hurts quality, so the compatibility function matters","Bigger models are better and dropout clearly helps against overfitting","Big model (d_model 1024, d_ff 4096, 16 heads, P_drop 0.3): 26.4 dev BLEU vs 25.8 for base","English constituency parsing with a 4-layer Transformer: 91.3 F1 (WSJ only, 40K sentences) and 92.7 F1 (semi-supervised); the paper says this beats all prior models except the Recurrent Neural Network Grammar (93.3), though Table 4 also lists a multi-task model at 93.0"]}],"results":{"caption":"WMT 2014 newstest2014 translation quality (BLEU, higher is better) and estimated training cost.","ref":"Table 2","columns":["Model","EN→DE BLEU","EN→FR BLEU","Training cost (FLOPs) EN→DE / EN→FR"],"rows":[["GNMT + RL","24.6","39.92","2.3·10¹⁹ / 1.4·10²⁰"],["ConvS2S","25.16","40.46","9.6·10¹⁸ / 1.5·10²⁰"],["MoE","26.03","40.56","2.0·10¹⁹ / 1.2·10²⁰"],["GNMT + RL Ensemble","26.30","41.16","1.8·10²⁰ / 1.1·10²¹"],["ConvS2S Ensemble","26.36","41.29","7.7·10¹⁹ / 1.2·10²¹"],["Transformer (base)","27.3","38.1","3.3·10¹⁸"],["Transformer (big)","28.4","41.8","2.3·10¹⁹"]],"highlight":6},"limitations":["Self-attention cost grows with n², so very long inputs (images, audio, video) need restricted attention, which is left for future work (§4, §7)","Generation is still auto-regressive, one token at a time; making it less sequential is named as a goal (§7)","Evaluated on two translation pairs and one parsing task only","On parsing it still trails the generative Recurrent Neural Network Grammar (92.7 vs 93.3 F1, Table 4)","Smaller d_k hurts, suggesting dot product may not be the best compatibility function (§6.2)","§6.1 reports 41.0 BLEU for EN→FR big, while the abstract and Table 2 report 41.8 (not stated in the paper: an inconsistency in v7)"],"glossary":[{"term":"Sequence transduction","def":"Turning one sequence into another, e.g. a sentence into its translation."},{"term":"Self-attention","def":"Each position builds its new representation as a weighted mix of all positions in the same sequence."},{"term":"Query, key, value","def":"A query is compared with every key; the match scores weight the values that get summed."},{"term":"Encoder–decoder attention","def":"Decoder positions look at the encoder's output to decide what to translate next."},{"term":"Auto-regressive","def":"Each output token is predicted from the tokens generated before it."},{"term":"Residual connection","def":"A layer's input is added back to its output, which eases training of deep stacks."},{"term":"BLEU","def":"Translation quality score from n-gram overlap with reference translations; higher is better."},{"term":"Byte-pair encoding","def":"Splits words into frequent sub-word pieces so rare words are still covered."},{"term":"Label smoothing","def":"Training targets are slightly softened so the model is less over-confident."},{"term":"d_model","def":"Width of every vector passed between layers: 512 in the base model."}]}</script>
 <script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>// Subject doodles for the paper-sketch page. build.mjs inlines this file into template.html.
+// makeDoodles(s) returns { name: (rc, g, S, o) => void }; each draws inside an S×S box with rough.js options o
+// (o.stroke is the colour, o.bg the canvas colour). Names must match MOTIFS in template.html's validate().
+function makeDoodles(s) {
+  const hatch = o => ({ ...o, fill: o.stroke, fillStyle: "hachure", hachureGap: 4, fillWeight: 1 });
+  const blank = o => ({ ...o, fill: o.bg, fillStyle: "solid" });
+  const glyph = ch => (rc, g, S, o) => g.append(s("text", { x: S / 2, y: S * .78, "text-anchor": "middle", "font-size": S * .85, fill: o.stroke, "font-family": "Kalam, cursive" }, ch));
+  const rot = (g, deg, S) => { const r = s("g", { transform: `rotate(${deg} ${S / 2} ${S / 2})` }); g.append(r); return r; };
+  return {
+    network(rc, g, S, o) {
+      const cols = [3, 4, 2].map((n, i) => Array.from({ length: n }, (_, j) => [S * (.12 + i * .38), S * (j + 1) / (n + 1)]));
+      for (let i = 0; i < 2; i++) for (const a of cols[i]) for (const b of cols[i + 1]) g.append(rc.line(a[0], a[1], b[0], b[1], { ...o, strokeWidth: .9 }));
+      cols.flat().forEach(p => g.append(rc.circle(p[0], p[1], S * .14, blank(o))));
+    },
+    matrix(rc, g, S, o) {
+      const n = 4, c = S * .8 / n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g.append(rc.rectangle(S * .1 + j * c, S * .1 + i * c, c, c, (i === j || (i + 2 * j) % 5 === 0) ? hatch(o) : { ...o, strokeWidth: .9 }));
+    },
+    tokens(rc, g, S, o) {
+      const w = S * .24;
+      for (let i = 0; i < 3; i++) {
+        const x = S * .02 + i * (w + S * .1);
+        g.append(rc.rectangle(x, S * .4, w, S * .2, i === 1 ? hatch(o) : o));
+        if (i < 2) g.append(rc.line(x + w + 3, S * .5, x + w + S * .1 - 3, S * .5, o));
+      }
+    },
+    chart(rc, g, S, o) {
+      g.append(rc.line(S * .1, S * .08, S * .1, S * .9, o), rc.line(S * .1, S * .9, S * .94, S * .9, o),
+        rc.curve([[S * .14, S * .78], [S * .35, S * .66], [S * .55, S * .58], [S * .74, S * .32], [S * .9, S * .16]], { ...o, strokeWidth: 2 }));
+    },
+    bars(rc, g, S, o) {
+      [.35, .62, .48, .85].forEach((v, i) => g.append(rc.rectangle(S * (.12 + i * .2), S * (.9 - v * .8), S * .14, S * v * .8, hatch(o))));
+      g.append(rc.line(S * .05, S * .9, S * .95, S * .9, o));
+    },
+    graph(rc, g, S, o) {
+      const p = [[.2, .25], [.72, .15], [.5, .5], [.15, .78], [.82, .72]].map(([a, b]) => [a * S, b * S]);
+      [[0, 2], [1, 2], [2, 3], [2, 4], [0, 1], [3, 4]].forEach(([a, b]) => g.append(rc.line(...p[a], ...p[b], o)));
+      p.forEach((q, i) => g.append(rc.circle(q[0], q[1], S * .14, i === 2 ? hatch(o) : blank(o))));
+    },
+    atom(rc, g, S, o) {
+      [0, 60, 120].forEach(deg => rot(g, deg, S).append(rc.ellipse(S / 2, S / 2, S * .9, S * .3, o)));
+      g.append(rc.circle(S / 2, S / 2, S * .14, hatch(o)));
+    },
+    molecule(rc, g, S, o) {
+      const hex = Array.from({ length: 6 }, (_, i) => [S / 2 + S * .25 * Math.cos(i * Math.PI / 3), S / 2 + S * .25 * Math.sin(i * Math.PI / 3)]);
+      g.append(rc.polygon(hex, o), rc.line(hex[0][0], hex[0][1], S * .95, S * .5, o), rc.line(hex[4][0], hex[4][1], S * .38, S * .06, o));
+      g.append(rc.circle(S * .95, S * .5, S * .1, hatch(o)), rc.circle(S * .38, S * .06, S * .1, hatch(o)));
+    },
+    dna(rc, g, S, o) {
+      const a = [], b = [];
+      for (let i = 0; i <= 12; i++) { const y = S * i / 12, dx = S * .25 * Math.sin(i / 12 * 2 * Math.PI); a.push([S / 2 + dx, y]); b.push([S / 2 - dx, y]); }
+      g.append(rc.curve(a, o), rc.curve(b, o));
+      for (let i = 1; i < 12; i += 2) g.append(rc.line(a[i][0], a[i][1], b[i][0], b[i][1], { ...o, strokeWidth: .9 }));
+    },
+    wave(rc, g, S, o) {
+      const p = []; for (let i = 0; i <= 16; i++) p.push([S * i / 16, S / 2 - S * .3 * Math.sin(i / 16 * 4 * Math.PI)]);
+      g.append(rc.curve(p, { ...o, strokeWidth: 2 }), rc.line(0, S / 2, S, S / 2, { ...o, strokeWidth: .8, strokeLineDash: [4, 6] }));
+    },
+    gear(rc, g, S, o) {
+      const pts = Array.from({ length: 24 }, (_, i) => { const r = S * (i % 3 === 0 ? .46 : .36), a = i / 24 * 2 * Math.PI; return [S / 2 + r * Math.cos(a), S / 2 + r * Math.sin(a)]; });
+      g.append(rc.polygon(pts, o), rc.circle(S / 2, S / 2, S * .26, hatch(o)));
+    },
+    layers(rc, g, S, o) {
+      for (let i = 2; i >= 0; i--) { const y = S * (.18 + i * .22); g.append(rc.polygon([[S * .2, y], [S * .8, y], [S * .95, y + S * .2], [S * .05, y + S * .2]], i === 0 ? hatch(o) : blank(o))); }
+    },
+    magnifier(rc, g, S, o) { g.append(rc.circle(S * .42, S * .42, S * .55, o), rc.line(S * .62, S * .62, S * .92, S * .92, { ...o, strokeWidth: 4 })); },
+    bulb(rc, g, S, o) {
+      g.append(rc.circle(S / 2, S * .38, S * .5, o), rc.rectangle(S * .38, S * .64, S * .24, S * .18, hatch(o)));
+      [[.5, .02, .5, -.1], [.12, .2, .02, .12], [.88, .2, .98, .12]].forEach(([a, b, c, e]) => g.append(rc.line(S * a, S * b, S * c, S * e, o)));
+    },
+    database(rc, g, S, o) {
+      g.append(rc.ellipse(S / 2, S * .2, S * .7, S * .2, hatch(o)), rc.line(S * .15, S * .2, S * .15, S * .8, o), rc.line(S * .85, S * .2, S * .85, S * .8, o),
+        rc.arc(S / 2, S * .8, S * .7, S * .2, 0, Math.PI, false, o), rc.arc(S / 2, S * .5, S * .7, S * .2, 0, Math.PI, false, { ...o, strokeWidth: .9 }));
+    },
+    cycle(rc, g, S, o) {
+      g.append(rc.arc(S / 2, S / 2, S * .75, S * .75, 0.3, 2 * Math.PI - 0.3, false, { ...o, strokeWidth: 2 }));
+      const x = S / 2 + S * .375 * Math.cos(-0.3), y = S / 2 + S * .375 * Math.sin(-0.3);
+      g.append(rc.line(x, y, x - S * .14, y - S * .02, o), rc.line(x, y, x - S * .02, y + S * .14, o));
+    },
+    eye(rc, g, S, o) {
+      g.append(rc.arc(S / 2, S * .72, S, S * .8, Math.PI * 1.15, Math.PI * 1.85, false, o), rc.arc(S / 2, S * .28, S, S * .8, Math.PI * .15, Math.PI * .85, false, o));
+      g.append(rc.circle(S / 2, S / 2, S * .3, hatch(o)));
+    },
+    document(rc, g, S, o) {
+      g.append(rc.rectangle(S * .2, S * .05, S * .6, S * .9, blank(o)));
+      for (let i = 0; i < 5; i++) g.append(rc.line(S * .3, S * (.2 + i * .14), S * (i === 4 ? .55 : .7), S * (.2 + i * .14), { ...o, strokeWidth: .9 }));
+    },
+    sigma: glyph("Σ"), integral: glyph("∫"), theta: glyph("θ")
+  };
+}
+</script>
 <script>
 (function () {
   "use strict";
@@ -136,6 +236,10 @@ dd { margin: 2px 0 0; font-size: 16px; }
     opt("url", v => typeof v === "string" && /^https?:\/\//.test(v), "url must start with http:// or https://");
     opt("scoreboard", v => Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(x => x && str(x.value) && str(x.label) && (x.note === undefined || str(x.note))),
       "scoreboard must be 1–6 entries of {value, label, note?} strings");
+    const MOTIFS = ["network", "matrix", "tokens", "chart", "bars", "graph", "atom", "molecule", "dna", "wave", "gear", "layers",
+      "magnifier", "bulb", "database", "cycle", "eye", "document", "sigma", "integral", "theta"];
+    opt("motifs", v => Array.isArray(v) && v.length >= 1 && v.length <= 6 && v.every(m => MOTIFS.includes(m)),
+      "motifs must be 1–6 names from: " + MOTIFS.join(", "));
     const steps = (v, where) => Array.isArray(v) && v.every((s, i) => s && str(s.label) || (e.push(`${where}[${i}].label must be a non-empty string`), true));
     if (!Array.isArray(d.bigPicture) || d.bigPicture.length < 3 || d.bigPicture.length > 6) e.push("bigPicture must have 3–6 stages");
     else steps(d.bigPicture, "bigPicture");
@@ -230,6 +334,7 @@ dd { margin: 2px 0 0; font-size: 16px; }
 
   try {
     app.append(h("header", {},
+      h("div", { class: "hero-art", "aria-hidden": "true" }),
       h("h1", {}, h("span", {}, d.title || "Untitled paper")),
       h("p", { class: "byline" }, [d.authors?.join(", "), d.venue].filter(Boolean).join(". "),
         typeof d.url === "string" && /^https?:\/\//.test(d.url) ? [" ", h("a", { href: d.url, target: "_blank", rel: "noopener" }, "Read the paper")] : null),
@@ -294,6 +399,53 @@ dd { margin: 2px 0 0; font-size: 16px; }
     g.append(rc.rectangle(x, y, w, hgt, { ...o, ...fill, stroke: "none" }));
     svg.append(g, rc.rectangle(x, y, w, hgt, o));
   }
+  const DOODLES = makeDoodles(s); // doodles.js, inlined by build.mjs
+  // seeded random so each paper gets its own, stable arrangement
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const hash = str => [...str].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261);
+  const COLS = ["blue", "violet", "green", "yellow", "cyan", "red"];
+
+  function doodle(parent, name, x, y, S, deg, color, opacity, seed) {
+    const svg = s("svg", { width: S, height: S, style: `left:${x}px;top:${y}px;transform:rotate(${deg}deg);opacity:${opacity}` });
+    const rc = rough.svg(svg), g = s("g");
+    (DOODLES[name] || DOODLES.network)(rc, g, S, { stroke: color, strokeWidth: 1.6, roughness: 1.3, bowing: 1.2, seed, bg: css("--canvas") });
+    svg.append(g); parent.append(svg);
+  }
+
+  function drawBackground() {
+    let bg = document.getElementById("bg");
+    if (!bg) { bg = h("div", { id: "bg", "aria-hidden": "true" }); document.body.prepend(bg); }
+    bg.replaceChildren();
+    const motifs = (Array.isArray(d.motifs) && d.motifs.length ? d.motifs : ["network", "chart", "sigma"]).filter(m => DOODLES[m]);
+    const rand = rng(hash(d.title || "paper")), W = document.documentElement.clientWidth;
+    const hero = document.querySelector(".hero-art");
+    if (hero && hero.offsetWidth) { // a cluster of the first motifs beside the title
+      hero.replaceChildren();
+      [[150, 10, 0, 130], [60, 120, 1, 105], [215, 140, 2, 95]].forEach(([x, y, i, S], k) =>
+        doodle(hero, motifs[i % motifs.length], x, y, S, (rand() - .5) * 16, css("--" + COLS[(k + 1) % COLS.length]), .85, 900 + k));
+    }
+    // rule: doodles never sit under content
+    const H = app.offsetTop + app.offsetHeight;
+    bg.style.height = H + "px";
+    // every section heading: a small doodle in the empty space at the right end of its line, at any width
+    const right = app.getBoundingClientRect().right + scrollX - parseFloat(getComputedStyle(app).paddingRight);
+    const hs = W < 760 ? 48 : 72;
+    document.querySelectorAll("main h2").forEach((h2, k) => {
+      const r = h2.getBoundingClientRect();
+      doodle(bg, motifs[(k + 3) % motifs.length], right - hs - 4, r.top + scrollY + r.height / 2 - hs / 2, hs, (rand() - .5) * 14,
+        css("--" + COLS[(k + 2) % COLS.length]), .8, 500 + k);
+    });
+    // page margins, only where there is room for them
+    const margin = (W - Math.min(1240, W)) / 2;
+    if (margin < 150) return;
+    const S = Math.min(140, margin - 30);
+    let i = 0;
+    for (let y = 420; y < H - S; y += 330 + rand() * 120, i++) {
+      const x = (i % 2 ? W - margin / 2 : margin / 2) - S / 2 + (rand() - .5) * 30;
+      doodle(bg, motifs[i % motifs.length], x, y, S, (rand() - .5) * 24, css("--" + COLS[i % COLS.length]), .42, 100 + i);
+    }
+  }
+
   function arrow(rc, g, x1, y1, x2, y2, o) {
     g.append(rc.line(x1, y1, x2, y2, o));
     const a = Math.atan2(y2 - y1, x2 - x1), L = 13;
@@ -303,6 +455,7 @@ dd { margin: 2px 0 0; font-size: 16px; }
   function draw() {
     if (!window.rough) return; // shortcut: without rough.js the page stays readable, just unsketched
     const ink = css("--ink"), base = { stroke: ink, roughness: 1.2, bowing: 1.2 };
+    drawBackground();
     const hachure = c => ({ fill: css("--" + c), fillStyle: "hachure", hachureGap: 7, hachureAngle: -41, fillWeight: 1.1 });
     let seed = 1;
 

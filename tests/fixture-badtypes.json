@@ -4,6 +4,7 @@
   "url": "javascript:alert(1)",
   "tldr": "Wrong types everywhere.",
   "scoreboard": [{"value": 28.4, "label": "a number, not a string"}],
+  "motifs": ["unicorn"],
   "bigPicture": [{"label": "A", "text": "a"}, {"label": "B", "text": "b"}, {"label": "C", "text": "c"}],
   "panels": [
     {"title": "P1", "ref": "§1", "notes": ["ok"], "equations": "\\frac{a}{b}"},

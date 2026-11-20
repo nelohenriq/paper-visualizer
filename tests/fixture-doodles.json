@@ -1,0 +1,11 @@
+{
+  "title": "Doodle Gallery",
+  "tldr": "Every doodle in the library, for visual review. Injected raw: the motifs list is longer than validation allows.",
+  "motifs": ["network", "matrix", "tokens", "chart", "bars", "graph", "atom", "molecule", "dna", "wave", "gear", "layers",
+    "magnifier", "bulb", "database", "cycle", "eye", "document", "sigma", "integral", "theta"],
+  "bigPicture": [{"label": "One", "text": "a"}, {"label": "Two", "text": "b"}, {"label": "Three", "text": "c"}],
+  "panels": [{"title": "Spacer", "ref": "§1", "notes": ["x"]}, {"title": "Spacer", "ref": "§2", "notes": ["x"]},
+    {"title": "Spacer", "ref": "§3", "notes": ["x"]}, {"title": "Spacer", "ref": "§4", "notes": ["x"]},
+    {"title": "Spacer", "ref": "§5", "notes": ["x"]}, {"title": "Spacer", "ref": "§6", "notes": ["x"]},
+    {"title": "Spacer", "ref": "§7", "notes": ["x"]}, {"title": "Spacer", "ref": "§8", "notes": ["x"]}]
+}

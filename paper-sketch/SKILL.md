@@ -10,6 +10,7 @@ Goal: the user understands the paper from the drawing, without reading it. Faith
 Files next to this skill:
 - `parse.py` + `.venv/` — local Docling parser: PDF → structured Markdown with tables, LaTeX equations and figure descriptions.
 - `template.html` — the fixed page. Never edit it per paper.
+- `doodles.js` — the subject doodle library, inlined into the page by the build.
 - `build.mjs` — `node build.mjs <paper.json> <out.html>` validates and injects the JSON safely.
 
 ## 1. Get the PDF
@@ -61,6 +62,7 @@ Write `paper-sketches/<name>.json` in the current folder, where `<name>` is the 
 ```text
 {
   title, authors: [..], venue: "arXiv 1706.03762 · NeurIPS 2017", url, tldr,
+  motifs?: [name],                                     // 3–6 subject doodles, from the list below
   scoreboard?: [{ value, label, note? }],              // 3–6 headline numbers, all strings
   bigPicture: [{ label, text }],                       // 3–6 stages
   panels: [{ title, ref, flow?: [{ label, text }], notes: [..], equations?: [latex] }],
@@ -72,6 +74,7 @@ Write `paper-sketches/<name>.json` in the current folder, where `<name>` is the 
 
 Rules:
 - **tldr**: one sentence, what the paper shows, in plain words.
+- **motifs**: 3–6 doodles that evoke the paper's subject; they decorate the canvas (beside the title, at each section heading, and in wide-screen margins) and never carry information. Choose from: `network`, `matrix`, `tokens`, `chart`, `bars`, `graph`, `atom`, `molecule`, `dna`, `wave`, `gear`, `layers`, `magnifier`, `bulb`, `database`, `cycle`, `eye`, `document`, `sigma`, `integral`, `theta`. Put the most characteristic first: the first three form the cluster beside the title. Example for "Attention Is All You Need": `["matrix", "tokens", "network", "layers", "wave"]` (attention weights, a token sequence, the network, stacked layers, sinusoidal positions).
 - **scoreboard**: the 3–6 numbers a reader should remember, shown first as big tiles. `value` is the number with its unit as written in the paper ("28.4", "3.5 days", "< ¼"); `label` says what it measures; `note` says what it beats or the condition, with its source ("more than 2 BLEU above the best ensembles (Table 2)"). Every value must appear in the paper. Include it whenever the paper reports numbers; leave it out only for papers without any.
 - **bigPicture**: problem → key idea → method → results. Labels 1–3 words; text one short sentence. The last stage gets highlighted, so make it the main result.
 - **panels**: one per main method component, plus one for data/training, one for experiments, and at most one for the appendix. 8 panels at most. Order them as a reader should learn them.
