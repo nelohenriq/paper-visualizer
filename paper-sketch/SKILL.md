@@ -122,15 +122,15 @@ The build checks the JSON against the rules above (types, required `ref`s, 3–6
 
 ## 6. Add it to the library site
 
-The library (GitHub Pages) is built by CI from `paper-sketches/*.json`; built HTML is never committed. When working in the paper-visualizer repo, check the whole library still builds, then offer to commit and push the JSON only:
+The library is local only for now: `node paper-sketch/serve.mjs` builds it from `paper-sketches/*.json` and serves it at http://localhost:8000 (the GitHub Pages deploy is disabled and the repo is private; `.github/workflows/pages.yml` is kept for later). Built HTML is never committed. When working in the paper-visualizer repo, check the whole library still builds, then offer to commit and push the JSON only, as a private backup:
 
 ```bash
 node paper-sketch/build-site.mjs paper-sketches site   # local check; site/ is git-ignored
 git add paper-sketches/<name>.json && git commit -m "Add sketch: <title>" && git push
 ```
 
-Commit and push only when the user says so. After the push, the site redeploys in about a minute at `#<name>`.
+Commit and push only when the user says so. A running `serve.mjs` picks up a new sketch after a restart; sketches made through its own Sketch it buttons appear immediately.
 
-The site's home page, **Discover**, is refreshed daily by CI (`fetch-discover.mjs`): new papers from the categories the user has sketched, ranked against their sketches, plus Hugging Face trending. Its "Copy prompt" buttons produce `sketch this paper <url>`, which starts this skill. Discover covers exactly the categories in `interests.json` at the repo root (`{"categories": ["cs.CL", "cs.LG"]}`); trending is filtered to them too. When the user says "follow <category>" or "unfollow <category>", edit that list (arXiv codes, e.g. `cs.RO`), then offer to commit and push. Sketching a paper in a category that isn't followed does not add suggestions; Discover only notes it. If the file is missing or empty, Discover falls back to the categories of the sketched papers.
+The library's home page, **Discover**, is refreshed by `serve.mjs` when its data is more than 12 hours old (`fetch-discover.mjs`): new papers from the categories the user has sketched, ranked against their sketches, plus Hugging Face trending. Its "Copy prompt" buttons produce `sketch this paper <url>`, which starts this skill. Discover covers exactly the categories in `interests.json` at the repo root (`{"categories": ["cs.CL", "cs.LG"]}`); trending is filtered to them too. When the user says "follow <category>" or "unfollow <category>", edit that list (arXiv codes, e.g. `cs.RO`), then offer to commit and push. Sketching a paper in a category that isn't followed does not add suggestions; Discover only notes it. If the file is missing or empty, Discover falls back to the categories of the sketched papers.
 
-Reply with the artifact link, the local path, the tldr, and (after a push) the library link. Mention anything you could not read (scanned pages, missing figures).
+Reply with the artifact link, the local path, the tldr, and the local library link (`http://localhost:8000/#<name>`). Mention anything you could not read (scanned pages, missing figures).

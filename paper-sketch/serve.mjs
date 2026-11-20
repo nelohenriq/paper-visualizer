@@ -6,7 +6,7 @@
 // Only for local use: listens on 127.0.0.1, and job requests must come from this page (see allowed()).
 import { createServer } from "node:http";
 import { readFile, stat, writeFile, mkdir, appendFile } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join, extname, resolve, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,10 +22,15 @@ function rebuild() {
   if (r.status !== 0) throw new Error("site build failed:\n" + r.stderr);
 }
 rebuild();
-if (args.includes("--refresh") || !existsSync(join(siteDir, "discover.json"))) {
+// Discover data: no CI refreshes it in local-only use, so refresh when missing or older than 12 hours, then twice a day
+const discoverFile = join(siteDir, "discover.json");
+function refreshDiscover() {
   console.log("fetching Discover data…");
-  spawnSync(node, [join(repo, "paper-sketch/fetch-discover.mjs"), join(repo, "paper-sketches"), join(siteDir, "discover.json")], { cwd: repo, stdio: "inherit" });
+  spawn(node, [join(repo, "paper-sketch/fetch-discover.mjs"), join(repo, "paper-sketches"), discoverFile], { cwd: repo, stdio: "inherit" });
 }
+const stale = () => { try { return Date.now() - statSync(discoverFile).mtimeMs > 12 * 3600e3; } catch { return true; } };
+if (args.includes("--refresh") || stale()) refreshDiscover();
+setInterval(() => { if (stale()) refreshDiscover(); }, 3600e3).unref();
 
 // ---- models: checked once at startup with a one-line prompt; only the ones that answer are offered ----
 // weight is a plain-language hint: Claude Pro usage limits aren't published per model, so no numbers.

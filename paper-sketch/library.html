@@ -313,7 +313,7 @@ button.go:disabled { opacity: .7; cursor: default; }
         : disc.personal ? "Fresh papers from the categories you sketch, most recent first. List the topics you want in interests.json to choose them yourself. "
         : "Sketch a paper or list topics in interests.json and these picks will follow them. Until then: the newest in four popular categories. ")
         + `Updated ${ago(disc.updated)}.`), topicsLine, hint),
-      form, local ? h("div", { id: "queue", class: "d-sec" }) : null,
+      ...[form, local ? h("div", { id: "queue", class: "d-sec" }) : null].filter(Boolean), // replaceChildren would print null as text
       ...sections);
     if (local) poll();
     store.set("ps-seen", JSON.stringify([...new Set([...(seen || []), ...ids])].slice(-600)));

@@ -47,7 +47,8 @@ const STOP = new Set(("a an the and or of for to in on with without from by via 
   // generic research words that match almost any paper
   + "training setup train trained architecture sequence label labels task tasks dataset datasets benchmark benchmarks "
   + "experiments experiment evaluation performance ablation ablations layer layers connection system systems framework "
-  + "general generalist work works part parts problem problems result idea ideas").split(" "));
+  + "general generalist work works part parts problem problems result idea ideas rate rates error errors score scores "
+  + "accuracy average cost costs").split(" "));
 
 // lowercased terms from your sketches: whole glossary terms and panel titles (≤ 4 words) as phrases,
 // plus single content words from paper titles and glossary terms (panel titles are too generic word by word)
