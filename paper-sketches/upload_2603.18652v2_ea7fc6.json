@@ -1,0 +1,81 @@
+{
+  "title": "Beyond String Matching: Semantic Evaluation of PDF Table Extraction",
+  "authors": ["Pius Horn", "Janis Keuper"],
+  "venue": "arXiv 2603.18652 · 2026",
+  "tldr": "A benchmarking framework for PDF table extraction using LLM-as-a-judge evaluation reveals significant performance disparities among 21 contemporary parsers.",
+  "motifs": ["chart", "matrix", "database"],
+  "scoreboard": [
+    {"value": "0.93", "label": "Pearson correlation with human judgment", "note": "LLM-as-a-judge evaluation"},
+    {"value": "0.68", "label": "Pearson correlation (TEDS)", "note": "Rule-based table similarity metric"},
+    {"value": "451", "label": "Tables evaluated", "note": "Across 100 synthetic PDFs"},
+    {"value": "100", "label": "Synthetic PDF pages", "note": "With ground truth tables"},
+    {"value": "21", "label": "Parsers benchmarked", "note": "Contemporary PDF table extraction tools"}
+  ],
+  "bigPicture": [
+    {"label": "1", "text": "Existing table evaluation metrics fail to capture semantic equivalence of table content."},
+    {"label": "2", "text": "LLM-as-a-judge provides semantic assessment of extracted tables."},
+    {"label": "3", "text": "Synthetic PDF benchmark with exact LaTeX ground truth enables scalable evaluation."},
+    {"label": "4", "text": "21 parsers evaluated with significant quality disparities revealed."}
+  ],
+  "panels": [
+    {
+      "title": "Introduction and Problem",
+      "ref": "§1",
+      "notes": [
+        "Existing metrics (TEDS, GriTS, SCORE) operate at structural/string level",
+        "Cannot assess semantic equivalence of table content",
+        "Problem critical for scientific data mining and knowledge base construction"
+      ]
+    },
+    {
+      "title": "Benchmark Design",
+      "ref": "§3",
+      "notes": [
+        "Synthetic PDFs with arXiv tables as ground truth",
+        "41,090 valid tables collected from 18,676 arXiv papers",
+        "Tables classified as simple (64%), moderate (24.2%), complex (11.7%)"
+      ]
+    },
+    {
+      "title": "Human Reference and LLM Judge",
+      "ref": "§4",
+      "notes": [
+        "1,554 human ratings across 518 table pairs",
+        "Krippendorff's α = 0.77 among three annotators",
+        "Gemma-4-31b-it chosen as LLM judge (r = 0.93 vs human)",
+        "LLM outperforms all rule-based metrics (r ≤ 0.70)"
+      ]
+    },
+    {
+      "title": "Parser Leaderboard",
+      "ref": "§5",
+      "notes": [
+        "21 parsers evaluated on 451 tables across 100 pages",
+        "Top performers: Gemini 3 Pro (9.55), Gemini 3 Flash (9.50)",
+        "Rule-based tools (PyMuPDF4LLM, GROBID) lag significantly",
+        "Handling multi-dimensional cell merging is key differentiator"
+      ]
+    },
+    {
+      "title": "Discussion and Limitations",
+      "ref": "§6",
+      "notes": [
+        "Synthetic PDFs don't capture full real-world diversity",
+        "arXiv bias toward scientific table formats",
+        "LLM judges have shared prior, not ground truth",
+        "Accurate table extraction from PDFs remains unsolved"
+      ]
+    }
+  ],
+  "limitations": ["Synthetic PDFs do not capture the full diversity of real-world tables (such as scanned documents or non-standard layouts)", "The table dataset is sourced exclusively from arXiv, which may bias toward scientific table formats, leaving domains such as financial reports or medical records unrepresented", "While LLM-as-a-judge substantially outperforms rule-based metrics, it is not infallible and introduces additional inference cost compared to rule-based metrics"],
+  "glossary": [
+    {"term": "PDF table extraction", "def": "The process of identifying and extracting tabular data from PDF documents."},
+    {"term": "LLM-as-a-judge", "def": "Using large language models to evaluate the quality or semantic content of extracted data."},
+    {"term": "TEDS", "def": "Tree Edit Distance-based Similarity, a rule-based metric for table structure evaluation."},
+    {"term": "GriTS", "def": "Grid Table Similarity, a metric assessing both structure and content of tables."},
+    {"term": "SCORE", "def": "Semantic COmparison framework for REvaluation of table extraction outputs."},
+    {"term": "Ground truth", "def": "The exact LaTeX source of tables, used as reference in the benchmark."},
+    {"term": "Synthetic PDF", "def": "PDFs generated with known content for controlled benchmarking."},
+    {"term": "Parser benchmark", "def": "Comparative evaluation of multiple document parsing systems."}
+  ]
+}

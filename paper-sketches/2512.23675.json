@@ -1,0 +1,81 @@
+{
+  "title": "End-to-End Test-Time Training for Long Context",
+  "authors": ["Arnuv Tandon", "Karan Dalal", "Xinhao Li", "Daniel Koceja", "Marcel Rød", "Sam Buchanan", "Xiaolong Wang", "Jure Leskovec", "Sanmi Koyejo", "Tatsunori Hashimoto", "Carlos Guestrin", "Jed McCaleb", "Yejin Choi", "Yu Sun"],
+  "url": "https://arxiv.org/abs/2512.23675",
+  "venue": "arXiv 2512.23675",
+  "tldr": "Test-time training transforms long-context language modeling as continual learning, using a standard Transformer with sliding-window attention that improves at test time via next-token prediction on the given context, with meta-trained initialization for test-time learning.",
+  "categories": ["cs.LG"],
+  "motifs": ["network", "layers", "tokens", "chart"],
+  "scoreboard": [
+    { "value": "2.7×", "label": "Latency improvement", "note": "vs. full attention at 128K context" },
+    { "value": "128K", "label": "Max context length", "note": "scales like full attention" },
+    { "value": "164B", "label": "Pre-training tokens", "note": "for 3B models" },
+    { "value": "3B", "label": "Parameter count", "note": "key experiment size" }
+  ],
+  "bigPicture": [
+    { "label": "Problem", "text": "Transformers struggle with long context due to quadratic attention cost" },
+    { "label": "Key idea", "text": "Test-time training compresses context into weights via next-token prediction" },
+    { "label": "Method", "text": "Sliding-window attention + TTT on last 1/4 MLP layers with QK norm" },
+    { "label": "Highlight", "text": "Scales like full attention with constant latency (2.7× faster at 128K)" }
+  ],
+  "panels": [
+    {
+      "title": "Method Overview",
+      "ref": "§2",
+      "flow": [
+        { "label": "Pre-fill", "text": "Condition on T+1 given tokens" },
+        { "label": "Test-time training", "text": "Update MLP weights via next-token prediction" },
+        { "label": "Decode", "text": "Predict next token with updated weights" }
+      ],
+      "notes": ["Only last 1/4 of blocks updated", "MLP layers only; embeddings and attention frozen", "Two MLP layers per block (dynamic + static 'safe' storage)"]
+    },
+    {
+      "title": "Implementation Details",
+      "ref": "§2.3, §3.1",
+      "notes": ["Sliding-window attention k=8K", "Mini-batch size b=1K", "QK norm for stability", "Meta-learning at training time for test-time initialization"]
+    },
+    {
+      "title": "Results: Scaling with Context Length",
+      "ref": "§3.4, Fig. 1",
+      "flow": [
+        { "label": "TTT-E2E scales like full attention", "text": "Loss Δ remains constant across context lengths" },
+        { "label": "Other methods degrade", "text": "SWA, Mamba 2, Gated DeltaNet lose effectiveness at long context" }
+      ],
+      "notes": ["3B model, 164B pre-training tokens", "TTT-E2E has constant inference latency regardless of context length"]
+    },
+    {
+      "title": "Results: Efficiency",
+      "ref": "§3.7, Fig. 8",
+      "notes": ["Prefill latency: TTT-E2E constant w.r.t. context length", "Training latency: 1.2× faster than full attention at 128K, 3.4× slower at 8K", "Can shard hidden state across GPUs using standard tools"]
+    },
+    {
+      "title": "Limitations",
+      "ref": "§3.5, Table 2",
+      "notes": ["S-NIAH: Full attention dramatically outperforms on needle-in-haystack recall", "TTT-E2E compresses context, leaving out seemingly irrelevant details"]
+    }
+  ],
+  "results": {
+    "caption": "Test-loss Δ (↓) scaling with context length",
+    "ref": "Fig. 1, §3.4",
+    "columns": ["Method", "8K", "32K", "128K"],
+    "rows": [
+      ["Full attention", "0.00", "0.00", "0.00"],
+      ["SWA", "≈0.03", "≈0.05", "≈0.15"],
+      ["Mamba 2", "≈0.04", "≈0.08", "≈0.25"],
+      ["Gated DeltaNet", "≈0.04", "≈0.08", "≈0.25"],
+      ["TTT-KVB", "≈0.02", "≈0.04", "≈0.12"],
+      ["TTT-E2E (ours)", "≈0.01", "≈0.02", "≈0.03"]
+    ],
+    "highlight": 5
+  },
+  "glossary": [
+    { "term": "Test-Time Training (TTT)", "def": "Training that formulates a learning problem based on each individual test instance" },
+    { "term": "Sliding-Window Attention", "def": "Attention restricted to a fixed-size context window" },
+    { "term": "Mini-batch TTT", "def": "Gradient steps on mini-batches of tokens instead of online (b=1)" },
+    { "term": "E2E (End-to-End)", "def": "Training loss matches test loss; no mismatch between train and test time" },
+    { "term": "QK norm", "def": "Normalizing queries and keys in attention layers for stable training" },
+    { "term": "S-NIAH", "def": "Needle in a Haystack; evaluation for detailed recall in long context" },
+    { "term": "Continual Learning", "def": "Enabling AI systems to keep changing with the world, similar to human learning" },
+    { "term": "Meta-learning", "def": "Learning the initialization for test-time training via gradients-of-gradients" }
+  ]
+}

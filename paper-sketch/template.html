@@ -456,9 +456,12 @@ tr.hl td:first-child::before { content: "✓ "; }
         el.style.fontSize = (s -= 0.5) + "px";
       }
     });
-    let fitFrame = 0;
+    // Width changes only: inside the library the frame is resized to its content's height, and refitting on that
+    // (headings briefly back at full size, taller) made the frame grow and shrink in a loop.
+    let fitFrame = 0, fitWidth = innerWidth;
     const refit = () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(fitHeads); };
-    fitHeads(); document.fonts?.ready.then(refit); addEventListener("resize", refit);
+    fitHeads(); document.fonts?.ready.then(refit);
+    addEventListener("resize", () => { if (innerWidth !== fitWidth) { fitWidth = innerWidth; refit(); } });
   } catch (err) {
     // a wrongly typed field must never leave a blank page
     showErrors(["the page could not draw this paper: " + err.message]);
