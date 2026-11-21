@@ -736,13 +736,17 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     if (i <= 0) return null; // line 0 is the title, already visible
     const at = Math.max(0, low[i].indexOf(words.find(w => low[i].includes(w))) - 40);
     const s = (at ? "…" : "") + lines[i].slice(at, at + 110) + (lines[i].length > at + 110 ? "…" : "");
-    return h("small", { class: "hit" }, s.split(new RegExp(`(${words.map(esc).join("|")})`, "gi")).map((part, k) => k % 2 ? h("mark", {}, part) : part));
+    return h("small", { class: "hit" }, marked(s, words));
   }
+  // the text split around every searched word, each match in a <mark>
+  const marked = (text, words) => !words.length ? [text]
+    : text.split(new RegExp(`(${words.map(esc).join("|")})`, "gi")).map((part, k) => k % 2 ? h("mark", {}, part) : part);
   function search() {
     const q = $("q").value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), found = new Set();
     document.querySelectorAll("#cats li").forEach(li => {
       const a = li.firstChild, p = byId[a.dataset.id], ok = words.every(w => p.text.toLowerCase().includes(w));
-      li.hidden = !ok; a.querySelector(".hit")?.remove();
+      li.hidden = !ok;
+      a.replaceChildren(...(ok ? marked(p.title, words) : [p.title])); // a match in the title is marked there, like in the snippet
       if (ok && words.length) { found.add(p.id); const s = snippet(p.text, words); if (s) a.append(s); }
     });
     document.querySelectorAll("#cats details").forEach(d => { d.hidden = !d.querySelector("li:not([hidden])"); if (words.length) d.open = true; });
