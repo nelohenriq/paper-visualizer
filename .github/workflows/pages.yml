@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Test
-        run: node tests/test-site.mjs && node tests/test-discover.mjs
+        run: node tests/test-site.mjs && node tests/test-discover.mjs && node tests/test-categories.mjs
       - name: Build the site
         run: node paper-sketch/build-site.mjs paper-sketches site
       - name: Fetch Discover suggestions (never fails the deploy)

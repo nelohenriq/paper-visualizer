@@ -101,8 +101,9 @@ button:hover { background: var(--mark); }
 .picks { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
 .pick { border: 2px solid var(--line); border-radius: var(--wobble); padding: 14px 16px 16px; display: grid; gap: 8px; align-content: start; background-color: var(--canvas); min-width: 0; }
 .tiles .pick, .picks .pick { background-image: repeating-linear-gradient(-41deg, var(--hatch, var(--h1)) 0 1.5px, transparent 1.5px 9px); }
-.tiles .pick:nth-child(4n+2), .picks .pick:nth-child(4n+2) { --hatch: var(--h2); transform: rotate(.5deg); } .tiles .pick:nth-child(4n+3), .picks .pick:nth-child(4n+3) { --hatch: var(--h3); }
-.tiles .pick:nth-child(4n), .picks .pick:nth-child(4n) { --hatch: var(--h4); transform: rotate(-.5deg); } .tiles .pick:nth-child(4n+1), .picks .pick:nth-child(4n+1) { transform: rotate(-.4deg); }
+/* tilt only: --hatch stays the theme's percentage, which the chalk card rule below mixes with each card's colour */
+.tiles .pick:nth-child(4n+2), .picks .pick:nth-child(4n+2) { transform: rotate(.5deg); }
+.tiles .pick:nth-child(4n), .picks .pick:nth-child(4n) { transform: rotate(-.5deg); } .tiles .pick:nth-child(4n+1), .picks .pick:nth-child(4n+1) { transform: rotate(-.4deg); }
 .pick .t { font-weight: 700; font-size: 1.12rem; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
 .pick .t:hover { text-decoration: underline; }
 .pick .by { font-size: 14px; color: var(--muted); }
@@ -223,6 +224,14 @@ button { font: 500 13px var(--mono); color: var(--ink); background: var(--chip);
 button:hover { background: var(--chip); border-color: var(--ink); }
 button.go { background: var(--amber); border-color: var(--amber); color: #1e1e1e; font-weight: 700; }
 button.go:hover { background: var(--amber); border-color: var(--ink); }
+/* "Open your sketch": the same flat button as "Sketch it", in the green of "sketched" */
+.btn-open { display: inline-flex; align-items: center; min-height: 24px; font: 700 13px var(--mono); color: #06140a; text-decoration: none;
+  background: var(--green); border: 1px solid var(--green); border-radius: 6px; padding: 5px 12px; }
+.btn-open:hover { border-color: var(--ink); }
+.sketched-icon { display: inline-flex; width: 24px; height: 24px; flex-shrink: 0; color: var(--green); }
+.sketched-icon svg { width: 100%; height: 100%; }
+/* buttons inside cards are compact: Sketch it, Open your sketch, Follow/Unfollow (24px tall, still easy to hit) */
+.pick .row button, .pick .row .btn-open { font-size: 12px; padding: 3px 10px; min-height: 24px; }
 .answers button { font: 600 14px var(--mono); padding: 6px 18px; }
 #due:not(:empty) { font: 600 12px var(--mono); border: 1px solid var(--amber-line); background: var(--amber-soft); color: var(--amber-ink); border-radius: 999px; }
 mark { background: var(--amber-soft); color: var(--amber-ink); border-radius: 3px; padding: 0 2px; }
@@ -270,7 +279,7 @@ a.stat:hover { border-color: var(--amber-line); }
 .badge { font-size: 12px; font-weight: 600; border: 1px solid var(--chip-line); background: var(--chip); padding: 1px 8px; border-radius: 4px; }
 .badge.up { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber-ink); }
 .badge.fresh { border-color: var(--green); color: var(--green); }
-.badge.done { background: var(--green); border-color: var(--green); color: #102a14; }
+.badge.done { background: var(--green); border-color: var(--green); color: #06140a; }
 .match { font: 12.5px/1.5 var(--mono); }
 .match b { color: var(--amber-ink); font-weight: 600; }
 .mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
@@ -301,9 +310,17 @@ a.stat:hover { border-color: var(--amber-line); }
   #nav.open { transform: none; box-shadow: 0 0 0 100vmax #0006; }
 }
 @media (prefers-reduced-motion: reduce) { #nav { transition: none; } }
+/* arXiv categories page: Discover's cards, a filter and a jump row */
+.cat-tools { display: flex; gap: 10px 18px; flex-wrap: wrap; align-items: center; }
+.cat-tools input[type=search] { font: 13.5px var(--mono); color: var(--ink); background: var(--chip); border: 1px solid var(--chip-line); border-radius: 7px; padding: 9px 14px; flex: 1 1 280px; max-width: 520px; }
+.cat-tools input[type=search]:focus { outline: 2px solid var(--amber-line); outline-offset: 0; border-color: var(--amber-line); }
+.pick .desc { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink); opacity: .88; }
+.pick .more summary { cursor: pointer; min-height: 24px; list-style-position: inside; }
+.pick .more p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.tiles .pick.cat.on { border-color: var(--green); border-width: 2px; }
 /* tap targets: links and toggles at least 24px tall */
 .row a, .pick a, .pick .by a, #terms a { display: inline-flex; align-items: center; min-height: 24px; }
-#ghosts, #shared-terms, #free-only { width: 24px; height: 24px; margin: 0 6px 0 0; accent-color: var(--amber); }
+#ghosts, #shared-terms, #free-only, #cat-mine { width: 24px; height: 24px; margin: 0 6px 0 0; accent-color: var(--amber); }
 .row label { min-height: 24px; display: inline-flex; align-items: center; }
 main small a { display: inline-block; padding: 3px 0; }
 main a[target="_blank"] { display: inline-flex; align-items: center; min-height: 24px; }
@@ -321,6 +338,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       <a class="paper" href="#study" data-id="study">Study cards<span id="due"></span></a>
       <a class="paper" href="#map" data-id="map">Map of your library</a>
       <a class="paper" href="#terms" data-id="terms">All terms, A to Z</a>
+      <a class="paper" href="#categories" data-id="categories">arXiv categories</a>
       <a class="paper" href="#history" data-id="history" id="history-link" hidden>Sketch history</a>
       <a class="paper" href="#providers" data-id="providers" id="providers-link" hidden>Model providers</a>
     </nav>
@@ -401,6 +419,15 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
   let jobs = [], pollTimer = 0, models = [];
   const mins = (a, b) => { const s = Math.max(0, Math.round(((b ? new Date(b) : Date.now()) - new Date(a)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   const kTok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : Math.round(n / 1e3) + "k";
+  // every card reads the same way: title, then authors or source, then this row of badges (left out when empty), then the rest
+  const badgeRow = (...badges) => badges.flat().some(b => b != null) ? h("div", { class: "badges" }, ...badges) : null;
+  // "you sketched this": a green disc with a brush-stroke tick cut out of it (the card shows through), beside Open your sketch
+  const SKETCHED_TICK = "M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22z" // the disc
+    + "M17.55 6.75C18.1 6.85 18.1 7.4 17.8 7.8C16 10.2 13.4 13.2 11.1 17.4C10.6 18.3 9.3 18.4 8.8 17.7C7.8 16 6.5 14.6 5.6 13.7" // long stroke, down
+    + "C5.1 13.1 5.6 12.2 6.6 12.05C7.6 11.9 8.6 12.2 9 12.8C9.3 13.3 9.7 13.8 10 14.15C11 12.3 13.6 9.4 16.3 7.3C16.7 7 17.1 6.75 17.55 6.75Z"; // short stroke, back up
+  const sketchedIcon = () => { const el = h("span", { class: "sketched-icon", role: "img", "aria-label": "Sketched", title: "Sketched" });
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${SKETCHED_TICK}"/></svg>`;
+    return el; };
   const api = (path, body) => fetch("api/" + path, { method: "POST", headers: { "content-type": "application/json", "x-paper-sketch": "1" }, body: JSON.stringify(body) })
     .then(async r => ({ status: r.status, ...(await r.json().catch(() => ({}))) }));
   async function requestSketch(id, note) {
@@ -604,7 +631,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     const card = c => {
       const prompt = "sketch this paper " + c.url, fresh = !firstVisit && seen && !seen.has(c.id);
       let action;
-      if (c.sketched) action = h("a", { href: "#" + encodeURIComponent(libId(c.id)) }, "Open your sketch");
+      if (c.sketched) action = [sketchedIcon(), h("a", { class: "btn-open", href: "#" + encodeURIComponent(libId(c.id)) }, "Open your sketch")];
       else if (local) {
         const b = h("button", { type: "button", class: "go", "data-sketch": c.id }, "Sketch it"), note = h("span", { class: "prompt" });
         b.addEventListener("click", () => requestSketch(c.id, note));
@@ -612,12 +639,12 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       }
       else { const b = h("button", { type: "button" }, "Copy prompt"); b.addEventListener("click", () => copyPrompt(b, prompt)); action = [b, h("span", { class: "prompt" }, prompt)]; }
       return h("article", { class: "pick" },
-        h("div", { class: "badges" }, c.upvotes ? h("span", { class: "badge up", title: "Hugging Face upvotes" }, "▲ " + c.upvotes) : null,
-          c.stars ? h("span", { class: "badge", title: "GitHub stars" }, "★ " + c.stars.toLocaleString()) : null,
-          c.comments ? h("span", { class: "badge" }, c.comments + " comments") : null,
-          fresh ? h("span", { class: "badge fresh" }, "new since your last visit") : null, c.sketched ? h("span", { class: "badge done" }, "sketched") : null),
         h("a", { class: "t", href: c.url, target: "_blank", rel: "noopener" }, c.title),
         h("span", { class: "by" }, c.authors.join(", ") + (c.moreAuthors ? ` +${c.moreAuthors}` : "") + (c.categories?.length ? " · " + c.categories.join(", ") : "")),
+        badgeRow(fresh ? h("span", { class: "badge fresh", title: "New since your last visit" }, "new") : null, // "sketched" sits by its button at the bottom
+          c.upvotes ? h("span", { class: "badge up", title: "Hugging Face upvotes" }, "▲ " + c.upvotes) : null,
+          c.stars ? h("span", { class: "badge", title: "GitHub stars" }, "★ " + c.stars.toLocaleString()) : null,
+          c.comments ? h("span", { class: "badge" }, c.comments + " comments") : null),
         mini(c) || (c.abstract ? h("p", { class: "abs" }, c.abstract) : null),
         c.matches?.length ? h("p", { class: "match" }, "matches your sketches: ", h("b", {}, c.matches.join(", "))) : null,
         h("div", { class: "row" }, action));
@@ -640,9 +667,10 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     }
     const topicsLine = h("p", { class: "d-meta" },
       h("span", {}, (disc.followed ? "Following: " : "Showing: ") + (disc.topics || []).map(t => t.name).join(", ")),
-      disc.editUrl ? h("a", { href: disc.editUrl, target: "_blank", rel: "noopener" }, "Edit topics") : null);
+      h("a", { href: "#categories" }, "Choose categories"));
     const hint = disc.unfollowed?.length ? h("p", { class: "d-meta" },
-      "You also sketched in " + disc.unfollowed.map(u => u.name).join(", ") + ". Not followed, so no suggestions from there; add " + (disc.unfollowed.length > 1 ? "them" : "it") + " to interests.json to follow.") : null;
+      "You also sketched in " + disc.unfollowed.map(u => u.name).join(", ") + ". Not followed, so no suggestions from there; follow "
+        + (disc.unfollowed.length > 1 ? "them" : "it") + " on the ", h("a", { href: "#categories" }, "arXiv categories"), " page.") : null;
     let form = null;
     if (local) { // sketch any paper by link or id
       const input = h("input", { id: "sketch-id", type: "text", placeholder: "arXiv id or paper link","aria-label": "arXiv id or paper link" });
@@ -656,8 +684,8 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     }
     box.replaceChildren(h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "What to sketch next")),
       h("p", {}, (disc.followed ? "Fresh papers from the topics you follow, ranked by how well they match what you've sketched. "
-        : disc.personal ? "Fresh papers from the categories you sketch, most recent first. List the topics you want in interests.json to choose them yourself. "
-        : "Sketch a paper or list topics in interests.json and these picks will follow them. Until then: the newest in four popular categories. ")
+        : disc.personal ? "Fresh papers from the categories you sketch, most recent first. Follow arXiv categories to choose them yourself. "
+        : "Sketch a paper or follow arXiv categories and these picks will follow them. Until then: the newest in four popular categories. ")
         + `Updated ${ago(disc.updated)}.`), topicsLine, hint),
       stats(),
       ...[form, local ? h("div", { class: "queue d-sec" }) : null].filter(Boolean), // replaceChildren would print null as text
@@ -999,13 +1027,15 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       + (slim.length ? ` Since the lighter setup: ${kTok(slim.reduce((a, r) => a + r.totalTokens, 0) / slim.length)} per sketch on average.` : "")
       + (timed.length ? ` Estimates were off by ${Math.round(timed.reduce((a, r) => a + Math.abs(off(r)), 0) / timed.length)}% on average.` : "")));
     const paperLink = r => { const p = byId[libId(r.id)]; return p ? h("a", { class: "t", href: "#" + encodeURIComponent(p.id) }, p.title) : h("span", { class: "t" }, r.id); };
-    // one card per sketch, in the same card style as Discover
+    const authorsOf = r => { const a = byId[libId(r.id)]?.authors || []; return a.length ? h("span", { class: "by" }, a.slice(0, 3).join(", ") + (a.length > 3 ? ` +${a.length - 3}` : "")) : null; };
+    // one card per sketch, read like Discover's: title, authors, badges, then the run's details
     const card = r => h("article", { class: "pick" },
-      h("div", { class: "badges" }, h("span", { class: "badge up" }, when(r.date)),
+      paperLink(r),
+      authorsOf(r),
+      badgeRow(h("span", { class: "badge up" }, when(r.date)),
         r.seconds ? h("span", { class: "badge", title: "Time taken" }, mins(new Date(0).toISOString(), new Date(r.seconds * 1000).toISOString())) : null,
         r.turns ? h("span", { class: "badge" }, r.turns + " turns") : null),
-      paperLink(r),
-      h("span", { class: "by" }, label(r)),
+      h("p", { class: "match" }, "model: ", h("b", {}, label(r))),
       h("p", { class: "match" }, "tokens used: ", h("b", {}, kTok(r.totalTokens) + (r.overhead || r.provider ? "" : " (old setup)")),
         r.estimated ? [" · estimate: ", h("b", {}, `${kTok(r.estimated)} (${off(r) > 0 ? "+" : ""}${off(r)}%)`)] : null));
     $("pane").replaceChildren(head, h("div", { class: "picks" }, rows.map(card)));
@@ -1075,8 +1105,95 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       form);
   }
 
-  const VIEWS = { study, map, terms, history, providers: providersView },
-    NAMES = { study: "Study cards", map: "Map of your library", terms: "All terms", history: "Sketch history", providers: "Model providers" };
+  // ---- arXiv categories: every category with a short description; follow the ones Discover picks papers from ----
+  let taxo = null, catPoll = null;
+  function watchDiscover() { // after a follow change the server refetches Discover; say when it's done and drop the old copy
+    if (catPoll) return;
+    const say = t => { const n = $("cat-note"); if (n) n.textContent = t; };
+    say("Updating Discover with your categories…");
+    catPoll = setInterval(async () => {
+      const s = await fetch("api/interests", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+      if (s && !s.refreshing) { clearInterval(catPoll); catPoll = null; disc = null; say("Discover is up to date."); }
+    }, 3000);
+  }
+  async function categoriesView() {
+    if (!taxo) taxo = await fetch("arxiv-categories.json", { cache: "no-cache" }).then(r => r.json()).catch(() => null);
+    const head = h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "arXiv categories")));
+    if (!taxo?.groups?.length) return $("pane").replaceChildren(head, h("p", { class: "empty" }, "The list of arXiv categories couldn't be loaded."));
+    let following = [];
+    if (local) following = (await fetch("api/interests", { cache: "no-store" }).then(r => r.json()).catch(() => null))?.categories || [];
+    else {
+      if (disc === null) { try { disc = await (await fetch("discover.json", { cache: "no-cache" })).json(); } catch { disc = false; } }
+      following = disc?.followed ? disc.categories.map(c => c.code) : [];
+    }
+    const all = taxo.groups.flatMap(g => g.categories), nameOf = code => all.find(c => c.code === code)?.name || code;
+    const groupOf = new Map(taxo.groups.flatMap(g => g.categories.map(c => [c.code, g.name])));
+    const sketched = new Map(); papers.forEach(p => p.categories.forEach(c => sketched.set(c, (sketched.get(c) || 0) + 1)));
+    const summary = h("p", { class: "d-meta" }), note = h("span", { class: "prompt", id: "cat-note" });
+    const paintSummary = () => summary.replaceChildren(h("span", {}, following.length
+      ? `Following ${following.length}: ` + following.map(c => `${nameOf(c)} (${c})`).join(", ")
+      : "Following none, so Discover shows the categories you've sketched in."), note);
+    async function toggle(c, el) {
+      el.querySelector("button").disabled = true;
+      const r = await api("interests", { code: c.code, follow: !following.includes(c.code) });
+      if (r.status !== 200) { note.textContent = r.error || "That didn't save. Is the local server running?"; el.querySelector("button").disabled = false; return; }
+      following = r.categories; el.replaceWith(card(c)); paintSummary(); watchDiscover();
+    }
+    const card = c => {
+      const on = following.includes(c.code), n = sketched.get(c.code);
+      const el = h("article", { class: "pick cat" + (on ? " on" : ""), "data-code": c.code },
+        h("a", { class: "t", href: `https://arxiv.org/list/${c.code}/recent`, target: "_blank", rel: "noopener", title: "Its latest papers on arXiv" }, c.name),
+        h("span", { class: "by" }, c.archive && c.archive !== c.name ? c.archive : groupOf.get(c.code)), // the line under the title, as on every card
+        badgeRow(h("span", { class: "badge up" }, c.code), on ? h("span", { class: "badge done" }, "following") : null,
+          n ? h("span", { class: "badge", title: "Papers in your library from this category" }, `${n} sketched`) : null),
+        h("p", { class: "desc" }, c.brief),
+        // the full text only when it says more than the brief (not just arXiv's ACM/MSC cross-references)
+        c.description.replace(/[^.]*(ACM Subject Class|MSC class|Roughly includes)[^.]*\.?/gi, "").trim().length > c.brief.length + 40 ? h("details", { class: "more" }, h("summary", {}, "arXiv's full description"), h("p", {}, c.description)) : null,
+        local ? h("div", { class: "row" }, h("button", { type: "button", class: on ? "" : "go", "aria-pressed": String(on) }, on ? "Unfollow" : "Follow")) : null);
+      el.querySelector("button")?.addEventListener("click", () => toggle(c, el));
+      return el;
+    };
+    const sections = taxo.groups.map(g => {
+      const grid = h("div", { class: "tiles" }, g.categories.map(card));
+      return { g, grid, sec: h("section", { class: "d-sec" }, h("h3", {}, `${g.name} (${g.categories.length})`), grid) };
+    });
+    const q = h("input", { type: "search", placeholder: "Filter: a word, a name or a code", "aria-label": "Filter categories", autocomplete: "off" });
+    const mine = h("input", { type: "checkbox", id: "cat-mine" }), count = h("span", { class: "prompt" });
+    const filter = () => {
+      const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean); let shown = 0;
+      sections.forEach(({ g, grid, sec }) => {
+        let any = 0;
+        for (const el of grid.children) {
+          const c = g.categories.find(x => x.code === el.dataset.code);
+          const hay = `${c.code} ${c.name} ${c.archive || ""} ${g.name} ${c.description}`.toLowerCase();
+          el.hidden = !(words.every(w => hay.includes(w)) && (!mine.checked || following.includes(c.code)));
+          any += !el.hidden;
+        }
+        sec.hidden = !any; shown += any;
+      });
+      count.textContent = `${shown} of ${all.length} shown`;
+    };
+    q.addEventListener("input", filter); mine.addEventListener("change", filter);
+    const jump = h("div", { class: "row cat-jump" }, sections.map(({ g, sec }) => {
+      const b = h("button", { type: "button" }, g.name); b.addEventListener("click", () => sec.scrollIntoView({ behavior: "smooth", block: "start" })); return b; }));
+    paintSummary();
+    $("pane").replaceChildren(
+      h("div", { class: "d-head" }, head.firstChild,
+        h("p", {}, `All ${all.length} arXiv categories, as arXiv groups them. Follow the ones you want in Discover: it takes the newest papers in each `
+          + "and ranks them by how well they match your sketches. Click a name to see its latest papers on arXiv."
+          + (local ? "" : " Following is changed from the local library (node paper-sketch/serve.mjs)" + (disc?.editUrl ? " or by editing interests.json." : "."))),
+        summary,
+        !local && disc?.editUrl ? h("p", { class: "d-meta" }, h("a", { href: disc.editUrl, target: "_blank", rel: "noopener" }, "Edit interests.json")) : null),
+      h("div", { class: "cat-tools" }, q, h("label", { class: "row" }, mine, "Only the ones I follow"), count),
+      jump,
+      ...sections.map(s => s.sec));
+    filter();
+    if (catPoll) note.textContent = "Updating Discover with your categories…";
+  }
+
+  const VIEWS = { study, map, terms, history, providers: providersView, categories: categoriesView },
+    NAMES = { study: "Study cards", map: "Map of your library", terms: "All terms", history: "Sketch history", providers: "Model providers",
+      categories: "arXiv categories" };
   function show() {
     pinged = null; // a new view sets its own title
     const want = decodeURIComponent(location.hash.slice(1)), p = byId[want], [view, arg] = want.split("/");

@@ -66,7 +66,7 @@ for (const c of concepts) for (const id of c.in) {
 const library = {
   categories: Object.fromEntries([...new Set(papers.flatMap(p => p.data.categories || []))].map(c => [c, categoryName(c)])),
   papers: papers.map(({ id, data: d }, i) => ({
-    id, title: d.title, venue: d.venue || "", tldr: d.tldr, categories: d.categories || [], tags: d.tags || [],
+    id, title: d.title, authors: d.authors || [], venue: d.venue || "", tldr: d.tldr, categories: d.categories || [], tags: d.tags || [],
     related: related(i), suggestions: d.suggestions || [],
     glossary: d.glossary || [], scoreboard: d.scoreboard || [], bigPicture: d.bigPicture || [], text: texts[i]
   })).sort((a, b) => a.title.localeCompare(b.title)),
@@ -75,4 +75,5 @@ const library = {
 };
 writeFileSync(join(outDir, "library.json"), JSON.stringify(library, null, 1));
 copyFileSync(join(dirname(fileURLToPath(import.meta.url)), "library.html"), join(outDir, "index.html"));
+copyFileSync(join(dirname(fileURLToPath(import.meta.url)), "arxiv-categories.json"), join(outDir, "arxiv-categories.json")); // the arXiv categories page
 console.log(`built ${papers.length} paper(s) into ${outDir}`);

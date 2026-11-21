@@ -6,7 +6,7 @@
 // Only for local use: listens on 127.0.0.1, and job requests must come from this page (see allowed()).
 import { createServer } from "node:http";
 import { readFile, stat, writeFile, mkdir, appendFile, rm } from "node:fs/promises";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join, extname, resolve, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ import { classify, lookupS2, uploadId } from "./resolve.mjs";
 import { paperPreview, describeStep } from "./preview.mjs";
 import { estimateTokens, median } from "./estimate.mjs";
 import * as P from "./providers.mjs";
+import { isCategory } from "./categories.mjs";
 
 const repo = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const siteDir = join(repo, "site"), workDir = join(repo, ".work"), usageLog = join(workDir, "usage.jsonl");
@@ -29,11 +30,25 @@ function rebuild() {
 rebuild();
 // Discover data: no CI refreshes it in local-only use, so refresh when missing or older than 12 hours, then twice a day
 const discoverFile = join(siteDir, "discover.json");
+let discoverRun = null, discoverAgain = false; // one fetch at a time; a change of topics during a fetch runs it once more after
 function refreshDiscover() {
+  if (discoverRun) { discoverAgain = true; return; }
   console.log("fetching Discover data…");
-  spawn(node, [join(repo, "paper-sketch/fetch-discover.mjs"), join(repo, "paper-sketches"), discoverFile], { cwd: repo, stdio: "inherit" });
+  discoverRun = spawn(node, [join(repo, "paper-sketch/fetch-discover.mjs"), join(repo, "paper-sketches"), discoverFile], { cwd: repo, stdio: "inherit" });
+  discoverRun.on("close", () => { discoverRun = null; if (discoverAgain) { discoverAgain = false; refreshDiscover(); } });
 }
 const stale = () => { try { return Date.now() - statSync(discoverFile).mtimeMs > 12 * 3600e3; } catch { return true; } };
+// the arXiv categories Discover follows (interests.json), changed one at a time from the categories page
+const interestsFile = join(repo, "interests.json");
+const readInterests = () => { try { const c = JSON.parse(readFileSync(interestsFile, "utf8")).categories; return Array.isArray(c) ? c.filter(x => typeof x === "string") : []; } catch { return []; } };
+function writeInterests(list) {
+  let data = {}; try { data = JSON.parse(readFileSync(interestsFile, "utf8")); } catch {}
+  const oneLine = "[" + list.map(c => JSON.stringify(c)).join(", ") + "]"; // keeps the file as it was written by hand
+  writeFileSync(interestsFile, JSON.stringify({ ...data, categories: list }, null, 2).replace(/"categories": \[[\s\S]*?\]/, `"categories": ${oneLine}`) + "\n");
+}
+let discoverTimer = null; // several clicks in a row make one fetch
+const scheduleDiscover = () => { clearTimeout(discoverTimer); discoverTimer = setTimeout(() => { discoverTimer = null; refreshDiscover(); }, 3000); };
+const interestsView = () => ({ categories: readInterests(), refreshing: !!(discoverRun || discoverTimer), updated: (() => { try { return statSync(discoverFile).mtime.toISOString(); } catch { return null; } })() });
 if (args.includes("--refresh") || stale()) refreshDiscover();
 setInterval(() => { if (stale()) refreshDiscover(); }, 3600e3).unref();
 
@@ -279,6 +294,7 @@ createServer(async (req, res) => {
     try { rows = (await readFile(usageLog, "utf8")).split("\n").filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }); } catch {}
     return send(res, 200, rows.reverse());
   }
+  if (url.pathname === "/api/interests" && req.method === "GET") return send(res, 200, interestsView());
   if (url.pathname === "/api/jobs") return send(res, 200, jobs.map(({ log, ...j }) => ({ ...j, tail: j.status === "failed" ? log.slice(-600) : "" })));
   if (url.pathname.startsWith("/api/") && req.method === "POST") {
     if (!allowed(req)) return send(res, 403, { error: "Requests are only accepted from this library page." });
@@ -298,6 +314,14 @@ createServer(async (req, res) => {
       pump(); return send(res, 202, { id });
     }
     const body = await readBody(req);
+    if (url.pathname === "/api/interests") { // follow or unfollow one arXiv category for Discover: {code, follow}
+      const code = String(body.code || "");
+      if (!isCategory(code)) return send(res, 400, { error: "That is not an arXiv category." });
+      const list = readInterests().filter(c => c !== code);
+      if (body.follow) list.push(code);
+      writeInterests(list); scheduleDiscover();
+      return send(res, 200, interestsView());
+    }
     if (url.pathname === "/api/sketch") {
       const c = classify(body.id);
       if (c.error) return send(res, 400, { error: c.error });
