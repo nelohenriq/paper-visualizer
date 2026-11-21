@@ -192,10 +192,6 @@ kbd { font: inherit; font-size: 13px; border: 1.5px solid var(--muted); border-r
 .termdetail h4 { margin: 0; font-size: 1.15rem; } .termdetail p { margin: 0; }
 .termdetail small { display: block; color: var(--muted); font-size: 13.5px; } .termdetail .uses { color: var(--muted); font-size: 14.5px; }
 dt.hl { background: var(--mark); display: inline-block; padding: 0 6px; }
-.hist { overflow-x: auto; }
-.hist table { border-collapse: collapse; font-size: 15px; min-width: 640px; }
-.hist th, .hist td { text-align: left; padding: 6px 14px 6px 0; border-bottom: 1.5px dashed var(--dot); vertical-align: top; }
-.hist th { border-bottom: 2px solid var(--line); } .hist td:not(:nth-child(2)) { white-space: nowrap; } /* only the title wraps */
 @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .termpanel { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .mapwrap svg > * { transition: none; } }
@@ -210,7 +206,7 @@ dd small { display: block; color: var(--muted); font-size: 14px; }
 .count { font-size: 12.5px; }
 #q, .sketch-form input, .confirm select, #pane select { font: 13.5px var(--mono); color: var(--ink); background: var(--chip); border: 1px solid var(--chip-line); border-radius: 7px; }
 #q { padding: 8px 12px; } #q:focus, .sketch-form input:focus { outline: 2px solid var(--amber-line); outline-offset: 0; border-color: var(--amber-line); }
-summary { font: 600 11.5px/1.6 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+summary { font: 600 12px/1.6 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 summary .n { font-weight: 400; }
 .paper { font-size: 14px; border: 1px solid transparent; border-radius: 6px; padding: 6px 10px; }
 .paper:hover { border-color: var(--chip-line); background: var(--chip); }
@@ -228,7 +224,7 @@ button:hover { background: var(--chip); border-color: var(--ink); }
 button.go { background: var(--amber); border-color: var(--amber); color: #1e1e1e; font-weight: 700; }
 button.go:hover { background: var(--amber); border-color: var(--ink); }
 .answers button { font: 600 14px var(--mono); padding: 6px 18px; }
-#due:not(:empty) { font: 600 11.5px var(--mono); border: 1px solid var(--amber-line); background: var(--amber-soft); color: var(--amber-ink); border-radius: 999px; }
+#due:not(:empty) { font: 600 12px var(--mono); border: 1px solid var(--amber-line); background: var(--amber-soft); color: var(--amber-ink); border-radius: 999px; }
 mark { background: var(--amber-soft); color: var(--amber-ink); border-radius: 3px; padding: 0 2px; }
 .card { border: 1.5px solid var(--stroke-soft); border-radius: 7px 4px 8px 5px; padding: 12px 14px 14px; gap: 6px; background: var(--well); }
 .card a.t { font-size: 15px; font-weight: 600; }
@@ -271,7 +267,7 @@ a.stat:hover { border-color: var(--amber-line); }
 .pick .t { font: 600 1.02rem/1.35 var(--sans); }
 .pick .by { font-size: 12px; line-height: 1.5; }
 .pick .abs { font-size: 14px; line-height: 1.55; color: var(--ink); opacity: .88; }
-.badge { font-size: 11.5px; font-weight: 600; border: 1px solid var(--chip-line); background: var(--chip); padding: 1px 8px; border-radius: 4px; }
+.badge { font-size: 12px; font-weight: 600; border: 1px solid var(--chip-line); background: var(--chip); padding: 1px 8px; border-radius: 4px; }
 .badge.up { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber-ink); }
 .badge.fresh { border-color: var(--green); color: var(--green); }
 .badge.done { background: var(--green); border-color: var(--green); color: #102a14; }
@@ -280,7 +276,7 @@ a.stat:hover { border-color: var(--amber-line); }
 .mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
 .mini li { counter-increment: s; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; font-size: 13.5px; line-height: 1.45;
   padding: 6px 10px; background: color-mix(in srgb, var(--canvas) 70%, transparent); border: 1px solid var(--stroke-soft); border-radius: 5px; }
-.mini li::before { content: counter(s, decimal-leading-zero); grid-row: span 2; font: 600 11.5px/1.6 var(--mono); color: var(--hc, var(--amber-ink)); }
+.mini li::before { content: counter(s, decimal-leading-zero); grid-row: span 2; font: 600 12px/1.6 var(--mono); color: var(--hc, var(--amber-ink)); }
 .mini b { font: 600 12px var(--mono); color: var(--hc, var(--amber-ink)); }
 .mini span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .wait, .confirm { border: 1.5px dashed var(--chip-line); border-radius: 7px; }
@@ -295,8 +291,6 @@ a.stat:hover { border-color: var(--amber-line); }
 .plist { display: grid; gap: 12px; max-width: 760px; } .prov { gap: 6px; } .prov b { font-size: 15px; }
 .pok { color: var(--green); font-size: 14px; } .pbad { color: var(--red); font-size: 14px; }
 .retry { margin-top: 6px; }
-.hist th { font: 600 11.5px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border-bottom: 1.5px solid var(--line); }
-.hist td { border-bottom: 1px dashed var(--stroke-soft); }
 @media (max-width: 1100px) { .shell { grid-template-columns: 260px minmax(0, 1fr); } }
 @media (max-width: 900px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
@@ -307,6 +301,12 @@ a.stat:hover { border-color: var(--amber-line); }
   #nav.open { transform: none; box-shadow: 0 0 0 100vmax #0006; }
 }
 @media (prefers-reduced-motion: reduce) { #nav { transition: none; } }
+/* tap targets: links and toggles at least 24px tall */
+.row a, .pick a, .pick .by a, #terms a { display: inline-flex; align-items: center; min-height: 24px; }
+#ghosts, #shared-terms, #free-only { width: 24px; height: 24px; margin: 0 6px 0 0; accent-color: var(--amber); }
+.row label { min-height: 24px; display: inline-flex; align-items: center; }
+main small a { display: inline-block; padding: 3px 0; }
+main a[target="_blank"] { display: inline-flex; align-items: center; min-height: 24px; }
 </style>
 </head>
 <body>
@@ -645,7 +645,7 @@ a.stat:hover { border-color: var(--amber-line); }
       "You also sketched in " + disc.unfollowed.map(u => u.name).join(", ") + ". Not followed, so no suggestions from there; add " + (disc.unfollowed.length > 1 ? "them" : "it") + " to interests.json to follow.") : null;
     let form = null;
     if (local) { // sketch any paper by link or id
-      const input = h("input", { id: "sketch-id", type: "text", placeholder: "arXiv id, or a paper link: arXiv, Semantic Scholar, DOI, PDF", "aria-label": "arXiv id or paper link" });
+      const input = h("input", { id: "sketch-id", type: "text", placeholder: "arXiv id or paper link","aria-label": "arXiv id or paper link" });
       const note = h("span", { class: "prompt" });
       const file = h("input", { type: "file", accept: "application/pdf,.pdf", hidden: "" }), pick = h("button", { type: "button" }, "Upload a PDF");
       pick.addEventListener("click", () => file.click());
@@ -808,20 +808,25 @@ a.stat:hover { border-color: var(--amber-line); }
   let pendingTerm = null; // a term to scroll to when the A to Z page opens
 
   function map() {
-    const ghosts = store.get("ps-map-ghosts") !== "0";
+    const ghosts = store.get("ps-map-ghosts") === "1"; // suggested reads start hidden: 40 of them shrank every label to 7px
+    const shared = store.get("ps-map-shared") === "1"; // so do the green shared-term lines and their labels
     const nodes = [], edges = [], idx = new Map();
     const node = (key, kind, label, extra) => { if (!idx.has(key)) { const n = { key, kind, label, ...extra }; idx.set(key, n); nodes.push(n); } return idx.get(key); };
     const edge = (a, b, kind, extra) => { if (a !== b && !edges.some(e => (e.a === a && e.b === b) || (e.a === b && e.b === a))) edges.push({ a, b, kind, ...extra }); };
     papers.forEach(p => node("p:" + p.id, "p", p.title, { href: "#" + encodeURIComponent(p.id), tip: p.tldr }));
     papers.forEach(p => p.categories.forEach(c => edge(idx.get("p:" + p.id), node("c:" + c, "c", lib.categories[c] || c, { tip: c }), "c")));
     // one green line per pair of papers that share terms; the terms themselves open in the side panel
-    pairsOf.forEach((pr, key) => idx.has("p:" + pr.a) && idx.has("p:" + pr.b) && edge(idx.get("p:" + pr.a), idx.get("p:" + pr.b), "share", { pair: key, n: pr.terms.length }));
-    let nGhosts = 0;
+    const nShared = [...pairsOf.values()].filter(pr => idx.has("p:" + pr.a) && idx.has("p:" + pr.b)).length;
+    if (shared) pairsOf.forEach((pr, key) => idx.has("p:" + pr.a) && idx.has("p:" + pr.b) && edge(idx.get("p:" + pr.a), idx.get("p:" + pr.b), "share", { pair: key, n: pr.terms.length }));
+    // suggested papers you haven't sketched, by how many of your sketches suggest them; the map shows the 10 most suggested
+    const sugCount = new Map();
+    papers.forEach(p => p.suggestions.forEach(sg => { if (!byId[sketchIdOf(sg.url)]) sugCount.set(sg.url, (sugCount.get(sg.url) || 0) + 1); }));
+    const MAX_GHOSTS = 10, nGhosts = sugCount.size;
+    const topGhosts = new Set([...sugCount].sort((a, b) => b[1] - a[1]).slice(0, MAX_GHOSTS).map(([url]) => url)); // stable: ties keep their order
     papers.forEach(p => p.suggestions.forEach(sg => {
       const mine = byId[sketchIdOf(sg.url)];
       if (mine) return edge(idx.get("p:" + p.id), idx.get("p:" + mine.id), "sug");
-      nGhosts++;
-      if (ghosts) edge(idx.get("p:" + p.id), node("s:" + sg.url, "s", sg.title, { href: sg.url, ext: !local, sketch: local,
+      if (ghosts && topGhosts.has(sg.url)) edge(idx.get("p:" + p.id), node("s:" + sg.url, "s", sg.title, { href: sg.url, ext: !local, sketch: local,
         tip: "Suggested next read" + (sg.year ? ` (${sg.year})` : "") + (local ? ". Click to get it ready to sketch: the download and parsing are free, and you choose whether Claude starts." : "") }), "sug");
     }));
     const SIZE = { p: [22, 3, 16, 8.4, 30, 20, 20], c: [18, 2, 15, 7.8, 44, 19, 26], s: [24, 2, 13.5, 7, 24, 17, 16] };
@@ -900,17 +905,22 @@ a.stat:hover { border-color: var(--amber-line); }
     grid.addEventListener("keydown", e => { if (e.key === "Escape") closePair(); });
     const toggle = h("input", { type: "checkbox", id: "ghosts" }); toggle.checked = ghosts;
     toggle.addEventListener("change", () => { store.set("ps-map-ghosts", toggle.checked ? "1" : "0"); map(); });
+    const sharedToggle = h("input", { type: "checkbox", id: "shared-terms" }); sharedToggle.checked = shared;
+    sharedToggle.addEventListener("change", () => { store.set("ps-map-shared", sharedToggle.checked ? "1" : "0"); map(); });
     const key = (style, label) => h("li", {}, h("i", { style }), label);
     $("pane").replaceChildren(
       h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "Map of your library")),
         h("p", {}, `How your ${papers.length} sketches connect. Click a paper to open it${local ? ", or a dashed one to get it ready to sketch" : ""}; `
-          + (pairsOf.size ? "click a green line's label to see the terms two papers share. " : "green lines appear when two sketches share terms. ") + "Hover anything for a note."),
-        h("div", { class: "row", style: "margin-top:10px" }, toggle, h("label", { for: "ghosts" }, `Show suggested next reads (${nGhosts})`), h("span", { class: "prompt", id: "map-note" }))),
+          + (!nShared ? "green lines appear when two sketches share terms. " : shared ? "click a green line's label to see the terms two papers share. "
+            : "turn on shared terms to see which sketches share terms. ") + "Hover anything for a note."),
+        nShared ? h("div", { class: "row", style: "margin-top:10px" }, sharedToggle,
+          h("label", { for: "shared-terms" }, `Show shared terms (${nShared} pair${nShared > 1 ? "s" : ""} of sketches)`)) : null,
+        h("div", { class: "row", style: "margin-top:4px" }, toggle, h("label", { for: "ghosts" }, `Show suggested next reads (${nGhosts > MAX_GHOSTS ? `top ${MAX_GHOSTS} of ${nGhosts}` : nGhosts})`), h("span", { class: "prompt", id: "map-note" }))),
       ...(local ? [h("div", { class: "queue d-sec" })] : []),
       grid,
       h("ul", { class: "legend" },
         key(`background:${C.mark}`, "your sketch"), key(`border-color:${C.blue};border-radius:50%`, "arXiv category"),
-        key(`border-color:${C.green}`, "shared terms (thicker: more)"), key(`border-style:dashed;border-color:${C.muted}`, "suggested next read")));
+        shared ? key(`border-color:${C.green}`, "shared terms (thicker: more)") : null, key(`border-style:dashed;border-color:${C.muted}`, "suggested next read")));
     if (local) poll();
   }
 
@@ -988,13 +998,17 @@ a.stat:hover { border-color: var(--amber-line); }
     head.append(h("p", {}, `${rows.length} sketch${rows.length > 1 ? "es" : ""}, ${kTok(total)} tokens in all.`
       + (slim.length ? ` Since the lighter setup: ${kTok(slim.reduce((a, r) => a + r.totalTokens, 0) / slim.length)} per sketch on average.` : "")
       + (timed.length ? ` Estimates were off by ${Math.round(timed.reduce((a, r) => a + Math.abs(off(r)), 0) / timed.length)}% on average.` : "")));
-    const paperLink = r => { const p = byId[libId(r.id)]; return p ? h("a", { href: "#" + encodeURIComponent(p.id) }, p.title) : r.id; };
-    $("pane").replaceChildren(head, h("div", { class: "hist" }, h("table", {},
-      h("thead", {}, h("tr", {}, ["When", "Paper", "Model", "Time", "Turns", "Tokens used", "Estimate"].map(t => h("th", { scope: "col" }, t)))),
-      h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, when(r.date)), h("td", {}, paperLink(r)), h("td", {}, label(r)),
-        h("td", {}, r.seconds ? mins(new Date(0).toISOString(), new Date(r.seconds * 1000).toISOString()) : "–"), h("td", {}, String(r.turns || "–")),
-        h("td", {}, kTok(r.totalTokens) + (r.overhead ? "" : " (old setup)")),
-        h("td", {}, r.estimated ? `${kTok(r.estimated)} (${off(r) > 0 ? "+" : ""}${off(r)}%)` : "–")))))));
+    const paperLink = r => { const p = byId[libId(r.id)]; return p ? h("a", { class: "t", href: "#" + encodeURIComponent(p.id) }, p.title) : h("span", { class: "t" }, r.id); };
+    // one card per sketch, in the same card style as Discover
+    const card = r => h("article", { class: "pick" },
+      h("div", { class: "badges" }, h("span", { class: "badge up" }, when(r.date)),
+        r.seconds ? h("span", { class: "badge", title: "Time taken" }, mins(new Date(0).toISOString(), new Date(r.seconds * 1000).toISOString())) : null,
+        r.turns ? h("span", { class: "badge" }, r.turns + " turns") : null),
+      paperLink(r),
+      h("span", { class: "by" }, label(r)),
+      h("p", { class: "match" }, "tokens used: ", h("b", {}, kTok(r.totalTokens) + (r.overhead || r.provider ? "" : " (old setup)")),
+        r.estimated ? [" · estimate: ", h("b", {}, `${kTok(r.estimated)} (${off(r) > 0 ? "+" : ""}${off(r)}%)`)] : null));
+    $("pane").replaceChildren(head, h("div", { class: "picks" }, rows.map(card)));
   }
   if (local) $("history-link").hidden = $("providers-link").hidden = false;
 
