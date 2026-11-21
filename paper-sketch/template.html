@@ -79,9 +79,9 @@ h1 { margin: 20px 0 4px; font: 700 clamp(1.6rem, 2.8vw, 2.2rem)/1.25 var(--hand)
 /* numbered section heads */
 .s-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 64px 0 20px; scroll-margin-top: 16px; }
 .s-num { font: 700 14px var(--mono); color: var(--amber-ink); background: var(--amber-soft); border: 1px solid var(--amber-line); border-radius: 4px; padding: 3px 8px; white-space: nowrap; }
-h2 { margin: 0; font: italic 700 1.5rem/1.2 var(--hand); }
+h2 { margin: 0; font: italic 700 1.5rem/1.2 var(--hand); text-wrap: balance; }
 .s-sub { font: 13px var(--mono); color: var(--muted); }
-.s-ref { margin-left: auto; font: 12.5px var(--mono); color: var(--faint); }
+.s-ref { margin-left: auto; font: 11px var(--mono); color: var(--faint); } /* where in the paper: a footnote, not a heading */
 
 /* scoreboard */
 .sbgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 16px; }
@@ -104,7 +104,9 @@ h2 { margin: 0; font: italic 700 1.5rem/1.2 var(--hand); }
 .pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 64px; align-items: stretch; }
 .pframe { display: flex; flex-direction: column; gap: 16px; padding: 22px; min-width: 0; scroll-margin-top: 16px; border-radius: 10px 6px 12px 7px; }
 .p-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.p-head h3 { margin: 0; flex: 1 1 200px; font: italic 700 1.35rem/1.2 var(--hand); }
+.p-head h3 { margin: 0; flex: 1 1 auto; font: italic 700 1.35rem/1.2 var(--hand); text-wrap: balance; }
+/* section and panel headings stay on one line: fitHeads() shrinks a long one (its ref moves below first) */
+.s-head h2, .p-head h3 { white-space: nowrap; min-width: 0; padding-right: .12em; }
 .p-head .s-ref { margin-left: 0; }
 .steps { display: grid; gap: 2px; }
 .step { background: var(--well); border: 1.5px solid var(--stroke-soft); border-radius: 6px 4px 6px 5px; padding: 10px 14px; }
@@ -239,8 +241,33 @@ tr.hl td:first-child::before { content: "✓ "; }
   const pad = i => String(i + 1).padStart(2, "0");
   const toast = msg => { if (window.psToast) return window.psToast(msg); // inside the library the frame is page-tall: the library shows it
     document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast", role: "status" }, msg); document.body.append(t); setTimeout(() => t.remove(), 2000); };
-  const copy = (text, done) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
-    .then(() => toast(done), () => toast("Couldn't copy here"));
+  const copy = (text, done, fail) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+    .then(() => toast(done), () => toast(fail));
+
+  // i18n: the page's fixed labels, one table per language. A translated copy (translate.mjs) names its language in
+  // translation.lang; anything else is English. Another language is one more table with the same keys.
+  const LABELS = {
+    en: {
+      pdf: "Read PDF ↗", paper: "Read the paper ↗", share: "Share", bibCopied: "BibTeX copied", linkCopied: "Link copied", cantCopy: "Couldn't copy here",
+      untitled: "Untitled paper", takeaway: "The 10-second takeaway", jumpTo: "Jump to:", jumpAria: "Jump to section",
+      scoreboardJump: "Scoreboard", scoreboard: "The Scoreboard", scoreboardSub: "Headline numbers to remember", headline: "Headline",
+      bigJump: "Big Picture", big: "The Big Picture", steps: n => n + "-step path", takeaways: "ⓘ Key takeaways", equation: "Equation",
+      keyJump: "Key Numbers", key: "Key Numbers",
+      limJump: "Limitations", lim: "Limitations & Caveats", limSub: "What the paper admits, and what's missing",
+      ourNote: "✎ Our note", limitation: "⚠ Limitation ", notStated: "not stated in the paper",
+      glossJump: "Glossary", gloss: "Glossary & Term Field Guide", terms: n => n + " terms"
+    },
+    "pt-PT": {
+      pdf: "Ler PDF ↗", paper: "Ler o artigo ↗", share: "Partilhar", bibCopied: "BibTeX copiado", linkCopied: "Ligação copiada", cantCopy: "Não foi possível copiar aqui",
+      untitled: "Artigo sem título", takeaway: "O essencial em 10 segundos", jumpTo: "Ir para:", jumpAria: "Ir para a secção",
+      scoreboardJump: "Destaques", scoreboard: "Em destaque", scoreboardSub: "Os números principais a reter", headline: "Destaque",
+      bigJump: "Visão geral", big: "A visão geral", steps: n => `percurso em ${n} passos`, takeaways: "ⓘ Pontos-chave", equation: "Equação",
+      keyJump: "Números-chave", key: "Números-chave",
+      limJump: "Limitações", lim: "Limitações e ressalvas", limSub: "O que o artigo admite e o que fica por dizer",
+      ourNote: "✎ Nota nossa", limitation: "⚠ Limitação ", notStated: "não referido no artigo",
+      glossJump: "Glossário", gloss: "Glossário e guia de termos", terms: n => n === 1 ? "1 termo" : n + " termos"
+    }
+  };
 
   function mathEl(tex, label) {
     const r = h("div", {}), code = h("code", { hidden: "" }, tex);
@@ -294,6 +321,7 @@ tr.hl td:first-child::before { content: "✓ "; }
   };
   if (errors.length) { showErrors(errors); if (!data) return; }
   const d = data;
+  const L = LABELS[d.translation?.lang] || LABELS.en;
 
   // Glossary terms inside running text get a marker ("induction heads" matches the term "Induction head").
   const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -331,10 +359,10 @@ tr.hl td:first-child::before { content: "✓ "; }
 
     // sections in reading order; each gets a § number and a jump-to link
     const n = d.bigPicture?.length || 0;
-    const parts = [d.scoreboard?.length ? { id: "scoreboard", t: "Scoreboard" } : null, n ? { id: "big-picture", t: "Big Picture" } : null,
+    const parts = [d.scoreboard?.length ? { id: "scoreboard", t: L.scoreboardJump } : null, n ? { id: "big-picture", t: L.bigJump } : null,
       ...(d.panels || []).map((p, i) => ({ id: "panel-" + (i + 1), t: p.title })),
-      d.results?.rows?.length ? { id: "key-numbers", t: "Key Numbers" } : null, d.limitations?.length ? { id: "limitations", t: "Limitations" } : null,
-      d.glossary?.length ? { id: "glossary", t: "Glossary" } : null].filter(Boolean);
+      d.results?.rows?.length ? { id: "key-numbers", t: L.keyJump } : null, d.limitations?.length ? { id: "limitations", t: L.limJump } : null,
+      d.glossary?.length ? { id: "glossary", t: L.glossJump } : null].filter(Boolean);
     const numOf = Object.fromEntries(parts.map((p, i) => [p.id, "§ " + pad(i)]));
     const go = id => e => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); };
     const head = (id, title, sub, ref) => h("div", { class: "s-head", id },
@@ -346,32 +374,32 @@ tr.hl td:first-child::before { content: "✓ "; }
         arxiv ? h("span", { class: "ph-id" }, "arXiv:" + arxiv + (cats[0] ? " [" + cats[0] + "]" : "")) : null,
         venueRest.map(v => h("span", { class: "ph-venue" }, v)),
         h("span", { class: "ph-act" },
-          url ? h("a", { class: "tool", href: arxiv ? "https://arxiv.org/pdf/" + arxiv : url, target: "_blank", rel: "noopener" }, arxiv ? "Read PDF ↗" : "Read the paper ↗") : null,
-          arxiv ? h("button", { type: "button", class: "tool", onclick: () => copy(bibtex(), "BibTeX copied") }, "BibTeX") : null,
-          h("button", { type: "button", class: "tool", onclick: () => copy(pageLink(), "Link copied") }, "Share"))),
-      h("h1", {}, marked(d.title || "Untitled paper", 1)),
+          url ? h("a", { class: "tool", href: arxiv ? "https://arxiv.org/pdf/" + arxiv : url, target: "_blank", rel: "noopener" }, arxiv ? L.pdf : L.paper) : null,
+          arxiv ? h("button", { type: "button", class: "tool", onclick: () => copy(bibtex(), L.bibCopied, L.cantCopy) }, "BibTeX") : null,
+          h("button", { type: "button", class: "tool", onclick: () => copy(pageLink(), L.linkCopied, L.cantCopy) }, L.share))),
+      h("h1", {}, marked(d.title || L.untitled, 1)),
       authors.length ? h("p", { class: "ph-auth" }, authors.length === 2 ? authors.join(" & ") : authors.join(", ")) : null),
       h("section", { class: "take10", "aria-label": "TL;DR" },
-        h("span", { class: "take10-tab" }, "The 10-second takeaway"),
+        h("span", { class: "take10-tab" }, L.takeaway),
         h("p", { class: "take10-body" }, marked(d.tldr)),
         middle.length ? h("div", { class: "take10-grid" }, middle.map(st => h("div", {}, h("span", { class: "k" }, st.label + ": "), h("b", {}, st.text || "")))) : null),
-      parts.length > 1 ? h("nav", { class: "jump", "aria-label": "Jump to section" }, h("span", { class: "jump-l" }, "Jump to:"),
+      parts.length > 1 ? h("nav", { class: "jump", "aria-label": L.jumpAria }, h("span", { class: "jump-l" }, L.jumpTo),
         parts.map((p, i) => h("a", { href: "#" + p.id, onclick: go(p.id) }, pad(i) + ". " + p.t))) : null);
 
     if (d.scoreboard?.length) {
-      const srcOf = note => /\s*\(([^()]*(?:Table|Fig|§|Eq|Sec|App)[^()]*)\)\s*$/.exec(note || "");
+      const srcOf = note => /\s*\(([^()]*(?:Table|Tabela|Fig|§|Eq|Sec|App|Ap\u00eandice)[^()]*)\)\s*$/.exec(note || "");
       const refs = [...new Set(d.scoreboard.map(sc => srcOf(sc.note)?.[1]).filter(Boolean))].join(", ");
       const SB = ["red", "emerald", "cyan", "amber", "violet", "blue"];
-      app.append(head("scoreboard", "The Scoreboard", "Headline numbers to remember", refs),
+      app.append(head("scoreboard", L.scoreboard, L.scoreboardSub, refs),
         h("div", { class: "sbgrid" }, d.scoreboard.map((sc, i) => {
           const m = srcOf(sc.note), foot = m ? sc.note.slice(0, m.index) : sc.note;
           return h("div", { class: "sb hatch r" + (1 + i % 2) + " c-" + SB[i % SB.length] },
-            h("div", { class: "sb-tag" }, m ? m[1] : "Headline"), h("b", { class: "sb-val" }, sc.value),
+            h("div", { class: "sb-tag" }, m ? m[1] : L.headline), h("b", { class: "sb-val" }, sc.value),
             h("p", { class: "sb-lab" }, sc.label), foot ? h("div", { class: "sb-foot" }, foot) : null);
         })));
     }
 
-    if (n) app.append(head("big-picture", "The Big Picture", d.bigPicture.map(st => st.label).join(" → "), n + "-step path"),
+    if (n) app.append(head("big-picture", L.big, d.bigPicture.map(st => st.label).join(" → "), L.steps(n)),
       h("div", { class: "bpgrid" }, d.bigPicture.map((st, i) => {
         const c = i === 0 ? "red" : i === n - 1 ? "emerald" : ["amber", "blue", "violet", "cyan"][(i - 1) % 4];
         return h("div", { class: "bp hatch r" + (1 + i % 2) + " c-" + c + (i === n - 1 ? " last" : "") },
@@ -384,8 +412,8 @@ tr.hl td:first-child::before { content: "✓ "; }
         h("header", { class: "p-head" }, h("span", { class: "s-num" }, numOf[id]), h("h3", {}, p.title), p.ref ? h("span", { class: "s-ref" }, p.ref) : null),
         p.flow?.length ? h("div", { class: "steps" }, p.flow.map((f, k) => [k ? h("div", { class: "down", "aria-hidden": "true" }, "↓") : null,
           h("div", { class: "step" + (k === p.flow.length - 1 ? " last" : "") }, h("b", {}, f.label), f.text ? h("span", {}, f.text) : null)])) : null,
-        p.notes?.length ? h("div", { class: "take" }, h("div", { class: "take-h" }, "ⓘ Key takeaways"), h("ul", {}, p.notes.map(t => h("li", {}, t)))) : null,
-        p.equations?.length ? h("div", { class: "eqs" }, p.equations.map(e => mathEl(e, "Equation" + (p.ref ? " · " + p.ref : "")))) : null);
+        p.notes?.length ? h("div", { class: "take" }, h("div", { class: "take-h" }, L.takeaways), h("ul", {}, p.notes.map(t => h("li", {}, t)))) : null,
+        p.equations?.length ? h("div", { class: "eqs" }, p.equations.map(e => mathEl(e, L.equation + (p.ref ? " · " + p.ref : "")))) : null);
     })));
 
     if (d.results?.rows?.length) {
@@ -394,7 +422,7 @@ tr.hl td:first-child::before { content: "✓ "; }
       const cols = r.rows.length <= 14 ? r.columns.map((_, j) => j).filter(j => j > 0
         && r.rows.filter(row => num(row[j]) !== null).length >= 2
         && r.rows.every(row => num(row[j]) !== null || blank(row[j]))).slice(0, 2) : [];
-      app.append(head("key-numbers", "Key Numbers", null, r.ref || null),
+      app.append(head("key-numbers", L.key, null, r.ref || null),
         h("section", { class: "res hatch r1 c-amber" }, r.caption ? h("p", { class: "res-cap" }, r.caption) : null,
           cols.length ? h("div", { class: "charts" }, cols.map((j, k) => dotPlot(r, j, ["amber", "cyan"][k]))) : null,
           h("div", { class: "tbl" }, h("table", {},
@@ -404,18 +432,33 @@ tr.hl td:first-child::before { content: "✓ "; }
 
     if (d.limitations?.length) {
       let k = 0;
-      app.append(head("limitations", "Limitations & Caveats", "What the paper admits, and what's missing", null),
+      app.append(head("limitations", L.lim, L.limSub, null),
         h("div", { class: "lgrid" }, d.limitations.map((t, i) => {
           const own = /\(not stated in the paper\)/i.test(t), body = t.replace(/\s*\(not stated in the paper\)\s*/i, " ").trim();
           return h("div", { class: "lim hatch r" + (1 + i % 2) + " c-" + (own ? "blue" : ["red", "amber", "violet"][k % 3]) + (own ? " own" : "") },
-            h("div", { class: "lim-tag" }, own ? "✎ Our note" : "⚠ Limitation " + (++k)), h("p", {}, body),
-            own ? h("div", { class: "lim-foot" }, "not stated in the paper") : null);
+            h("div", { class: "lim-tag" }, own ? L.ourNote : L.limitation + (++k)), h("p", {}, body),
+            own ? h("div", { class: "lim-foot" }, L.notStated) : null);
         })));
     }
 
-    if (d.glossary?.length) app.append(head("glossary", "Glossary & Term Field Guide", d.glossary.length + " terms", null),
+    if (d.glossary?.length) app.append(head("glossary", L.gloss, L.terms(d.glossary.length), null),
       h("dl", { class: "ggrid" }, d.glossary.map((g, i) => h("div", { class: "gl hatch r" + (1 + i % 2) + " c-" + ["amber", "blue", "emerald", "violet", "cyan", "red"][i % 6] },
         h("dt", {}, g.term), h("dd", {}, g.def)))));
+
+    // Headings stay on one line: one too long for its box (translated titles run longer) gets a smaller font, down to 60%;
+    // only past that does it wrap. Again when the hand font arrives and when the page changes width.
+    const heads = [...app.querySelectorAll(".s-head h2, .p-head h3")];
+    const fitHeads = () => heads.forEach(el => {
+      el.style.fontSize = el.style.whiteSpace = "";
+      const base = parseFloat(getComputedStyle(el).fontSize);
+      for (let s = base; el.scrollWidth > el.clientWidth + 1; ) {
+        if (s <= base * 0.6) { el.style.fontSize = ""; el.style.whiteSpace = "normal"; break; }
+        el.style.fontSize = (s -= 0.5) + "px";
+      }
+    });
+    let fitFrame = 0;
+    const refit = () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(fitHeads); };
+    fitHeads(); document.fonts?.ready.then(refit); addEventListener("resize", refit);
   } catch (err) {
     // a wrongly typed field must never leave a blank page
     showErrors(["the page could not draw this paper: " + err.message]);

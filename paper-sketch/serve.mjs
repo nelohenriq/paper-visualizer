@@ -15,6 +15,7 @@ import { paperPreview, describeStep } from "./preview.mjs";
 import { estimateTokens, median } from "./estimate.mjs";
 import * as P from "./providers.mjs";
 import { isCategory } from "./categories.mjs";
+import { translateSketch, freeModel } from "./translate.mjs";
 
 const repo = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const siteDir = join(repo, "site"), workDir = join(repo, ".work"), usageLog = join(workDir, "usage.jsonl");
@@ -256,6 +257,12 @@ async function providerApi(action, body, res) {
   if (!existing && action !== "models") return send(res, 404, { error: "No such provider." });
   if (action === "test") return send(res, 200, P.publicView(await probe(existing)));
   if (action === "remove") { providers = providers.filter(p => p !== existing); await P.save(providersFile, providers); return send(res, 200, { ok: true }); }
+  if (action === "translate-model") { // the free model this provider translates sketches with (its sketch model stays as it is)
+    const m = String(body.model || "").trim();
+    if (!/^[\w.:/@+-]{1,120}$/.test(m) || !freeModel(m)) return send(res, 400, { error: "Pick a free, non-Claude model (an id ending in :free)." });
+    existing.translateModel = m; await P.save(providersFile, providers);
+    return send(res, 200, P.publicView(existing));
+  }
   if (action === "models") {
     const base = P.normalizeBase(body.baseUrl || existing?.baseUrl), key = String(body.apiKey || "").trim() || existing?.apiKey || "";
     if (!base) return send(res, 400, { error: "Enter an https base URL first." });
@@ -266,6 +273,25 @@ async function providerApi(action, body, res) {
     } catch { return send(res, 502, { error: "Couldn't reach the provider's model list." }); }
   }
   return send(res, 404, { error: "Unknown action." });
+}
+
+// ---- translations (see translate.mjs): one sketch at a time into European Portuguese, with a free model on a saved
+// provider, never Claude; the result is paper-sketches/pt/<id>.json, built into papers/<id>.pt.html ----
+const translations = new Map(); // sketch id → { status: running | done | failed, done, total, error, pt }
+let translating = null;
+async function translate(id, p) {
+  const t = { status: "running", done: 0, total: 0 };
+  translations.set(id, t); translating = id;
+  try {
+    const d = JSON.parse(await readFile(fileFor(id), "utf8"));
+    const out = await translateSketch(d, p, { onProgress: (done, total) => Object.assign(t, { done, total }) });
+    await mkdir(join(repo, "paper-sketches", "pt"), { recursive: true });
+    await writeFile(join(repo, "paper-sketches", "pt", name(id) + ".json"), JSON.stringify(out, null, 2) + "\n");
+    rebuild();
+    const { provider, model, date, untranslated } = out.translation;
+    Object.assign(t, { status: "done", pt: { stale: false, provider, model, date, untranslated } });
+  } catch (e) { Object.assign(t, { status: "failed", error: String(e?.message || e) }); }
+  finally { translating = null; }
 }
 
 // CSRF guard: browsers won't let another site send this custom header without a preflight we never answer,
@@ -295,6 +321,7 @@ createServer(async (req, res) => {
     return send(res, 200, rows.reverse());
   }
   if (url.pathname === "/api/interests" && req.method === "GET") return send(res, 200, interestsView());
+  if (url.pathname === "/api/translate" && req.method === "GET") return send(res, 200, translations.get(url.searchParams.get("id")) || { status: "none" });
   if (url.pathname === "/api/jobs") return send(res, 200, jobs.map(({ log, ...j }) => ({ ...j, tail: j.status === "failed" ? log.slice(-600) : "" })));
   if (url.pathname.startsWith("/api/") && req.method === "POST") {
     if (!allowed(req)) return send(res, 403, { error: "Requests are only accepted from this library page." });
@@ -330,6 +357,16 @@ createServer(async (req, res) => {
       pump(); return send(res, 202, { id: c.id });
     }
     if (url.pathname.startsWith("/api/providers/")) return providerApi(url.pathname.slice(15), body, res);
+    if (url.pathname === "/api/translate") { // {id, provider}: translate one sketch in the background; GET /api/translate?id= follows it
+      const id = String(body.id || ""), saved = providerOf(String(body.provider || ""));
+      if (!/^[\w.-]+$/.test(id) || !existsSync(fileFor(id))) return send(res, 404, { error: "No such sketch." });
+      if (!saved) return send(res, 400, { error: "Pick a saved provider." });
+      const p = { ...saved, model: saved.translateModel || saved.model }; // its translation model, else its sketch model
+      if (!freeModel(p.model)) return send(res, 400, { error: "Only free models translate (a model id ending in :free), so nothing comes off your Claude plan." });
+      if (translating === id) return send(res, 202, { started: true }); // a second click (or a reloaded page) follows the same run
+      if (translating) return send(res, 409, { error: "Another sketch is being translated; try again when it's done." });
+      translate(id, p); return send(res, 202, { started: true });
+    }
     const id = String(body.id || ""), job = jobs.findLast(j => j.id === id && active(j)); // start/cancel name a job the server listed
     if (url.pathname === "/api/retry") { // a run that failed after the paper was parsed: run it again, any model
       const failed = jobs.findLast(j => j.id === id && j.status === "failed" && j.paperTokens), model = allModels().find(m => m.id === body.model && m.ok);

@@ -1,11 +1,12 @@
 // Usage: node build-site.mjs <papersDir> <outDir>
-// Builds the library site: <outDir>/papers/<id>.html for every <papersDir>/<id>.json,
+// Builds the library site: <outDir>/papers/<id>.html for every <papersDir>/<id>.json (and <id>.pt.html for <papersDir>/pt/<id>.json),
 // <outDir>/library.json (index, category names, related papers) and <outDir>/index.html (the shell).
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPage } from "./build.mjs";
 import { categoryName } from "./categories.mjs";
+import { hashOf } from "./translate.mjs";
 
 const [srcDir, outDir] = process.argv.slice(2);
 if (!srcDir || !outDir) { console.error("usage: node build-site.mjs <papersDir> <outDir>"); process.exit(2); }
@@ -20,13 +21,30 @@ for (const file of readdirSync(srcDir).filter(f => f.endsWith(".json")).sort()) 
   if (errors.length) { failures.push(`${file}:\n  - ${errors.join("\n  - ")}`); continue; }
   const id = file.slice(0, -5);
   mkdirSync(join(outDir, "papers"), { recursive: true });
-  // the artifact host adds this skeleton for single-page publishes; Pages serves files as they are
-  writeFileSync(join(outDir, "papers", id + ".html"), '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'
-    + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body>\n'
-    + html + "\n</body></html>\n");
-  papers.push({ id, data });
+  writeFileSync(join(outDir, "papers", id + ".html"), wrap(html, "en"));
+  papers.push({ id, data, translations: translated(id, data) });
 }
 if (failures.length) { console.error("site build failed:\n" + failures.join("\n")); process.exit(1); }
+
+// the artifact host adds this skeleton for single-page publishes; Pages serves files as they are
+function wrap(html, lang) {
+  return `<!doctype html>\n<html lang="${lang}"><head><meta charset="utf-8">\n`
+    + '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>body{margin:0}</style></head><body>\n'
+    + html + "\n</body></html>\n";
+}
+// a European Portuguese copy (<papersDir>/pt/<id>.json, made on demand by serve.mjs) becomes papers/<id>.pt.html;
+// a broken one is skipped with a warning, so it never blocks the English site
+function translated(id, data) {
+  const file = join(srcDir, "pt", id + ".json");
+  if (!existsSync(file)) return {};
+  let pt;
+  try { pt = JSON.parse(readFileSync(file, "utf8")); } catch (e) { console.warn(`pt/${id}.json skipped: not valid JSON (${e.message})`); return {}; }
+  const { html, errors } = buildPage(pt);
+  if (errors.length) { console.warn(`pt/${id}.json skipped:\n  - ${errors.join("\n  - ")}`); return {}; }
+  writeFileSync(join(outDir, "papers", id + ".pt.html"), wrap(html, "pt-PT"));
+  const t = pt.translation || {};
+  return { pt: { stale: t.from !== hashOf(data), provider: t.provider || "", model: t.model || "", date: t.date || "", untranslated: t.untranslated || 0 } };
+}
 
 const lower = xs => new Set((xs || []).map(x => String(x).toLowerCase()));
 const shared = (a, b) => [...a].filter(x => b.has(x)).length;
@@ -65,8 +83,8 @@ for (const c of concepts) for (const id of c.in) {
 
 const library = {
   categories: Object.fromEntries([...new Set(papers.flatMap(p => p.data.categories || []))].map(c => [c, categoryName(c)])),
-  papers: papers.map(({ id, data: d }, i) => ({
-    id, title: d.title, authors: d.authors || [], venue: d.venue || "", tldr: d.tldr, categories: d.categories || [], tags: d.tags || [],
+  papers: papers.map(({ id, data: d, translations }, i) => ({
+    id, title: d.title, authors: d.authors || [], venue: d.venue || "", tldr: d.tldr, categories: d.categories || [], tags: d.tags || [], translations,
     related: related(i), suggestions: d.suggestions || [],
     glossary: d.glossary || [], scoreboard: d.scoreboard || [], bigPicture: d.bigPicture || [], text: texts[i]
   })).sort((a, b) => a.title.localeCompare(b.title)),

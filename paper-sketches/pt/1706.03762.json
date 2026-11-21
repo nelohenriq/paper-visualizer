@@ -1,0 +1,368 @@
+{
+  "title": "Attention Is All You Need",
+  "authors": [
+    "Ashish Vaswani",
+    "Noam Shazeer",
+    "Niki Parmar",
+    "Jakob Uszkoreit",
+    "Llion Jones",
+    "Aidan N. Gomez",
+    "Łukasz Kaiser",
+    "Illia Polosukhin"
+  ],
+  "venue": "arXiv 1706.03762v7 · NIPS 2017 · Google Brain / Google Research",
+  "url": "https://arxiv.org/abs/1706.03762",
+  "tldr": "Um modelo de tradução construído apenas com atenção, sem recorrência nem convolução, supera os melhores resultados anteriores (incluindo ensembles) a uma fração do custo de treino.",
+  "categories": [
+    "cs.CL",
+    "cs.LG"
+  ],
+  "suggestions": [
+    {
+      "title": "Transformer++",
+      "url": "https://arxiv.org/abs/2003.04974",
+      "year": 2020
+    },
+    {
+      "title": "Parallel Attention Mechanisms in Neural Machine Translation",
+      "url": "https://arxiv.org/abs/1810.12427",
+      "year": 2018
+    },
+    {
+      "title": "Syntax-Based Attention Masking for Neural Machine Translation",
+      "url": "https://www.semanticscholar.org/paper/7a7fa90f9bed03b7e3070445547c66137c38f9f5",
+      "year": 2021
+    },
+    {
+      "title": "Recurrent Attention for Neural Machine Translation",
+      "url": "https://www.semanticscholar.org/paper/903fb78627f336841e7689c84d7b2576e9331f0a",
+      "year": 2021
+    }
+  ],
+  "motifs": [
+    "matrix",
+    "tokens",
+    "network",
+    "layers",
+    "wave"
+  ],
+  "scoreboard": [
+    {
+      "value": "28.4",
+      "label": "BLEU, inglês → alemão",
+      "note": "mais de 2 BLEU acima dos melhores ensembles (Tabela 2)"
+    },
+    {
+      "value": "41.8",
+      "label": "BLEU, inglês → francês",
+      "note": "novo estado da arte em modelo único (Tabela 2)"
+    },
+    {
+      "value": "3.5 days",
+      "label": "para treinar o modelo grande",
+      "note": "em 8 GPUs P100; o modelo base demora 12 horas (§5.2)"
+    },
+    {
+      "value": "< ¼",
+      "label": "do custo de treino do melhor anterior",
+      "note": "Inglês → francês (§6.1)"
+    },
+    {
+      "value": "92.7",
+      "label": "F1 na análise do inglês",
+      "note": "semi-supervisionado, sem ajuste específico da tarefa (Tabela 4)"
+    }
+  ],
+  "bigPicture": [
+    {
+      "label": "Problema",
+      "text": "As RNNs leem os tokens um após outro, pelo que o treino não pode ser paralelizado dentro de uma frase e palavras distantes estão separadas por muitos passos."
+    },
+    {
+      "label": "Ideia-chave",
+      "text": "Eliminar por completo a recorrência e a convolução: cada posição presta atenção a todas as outras diretamente."
+    },
+    {
+      "label": "Método",
+      "text": "O Transformer: um encoder e um decoder, cada um com 6 camadas de multi-head self-attention mais uma rede feed-forward."
+    },
+    {
+      "label": "Resultado",
+      "text": "28.4 BLEU EN→DE (mais de 2 BLEU acima do melhor, ensembles incluídos) e 41.8 EN→FR, treinado em 3.5 dias em 8 GPUs."
+    }
+  ],
+  "panels": [
+    {
+      "title": "A arquitetura",
+      "ref": "§3, §3.1, Fig. 1",
+      "flow": [
+        {
+          "label": "Incorporação + posição",
+          "text": "tokens → vetores, mais positional encoding"
+        },
+        {
+          "label": "Encoder ×6",
+          "text": "self-attention → feed-forward"
+        },
+        {
+          "label": "Decoder ×6",
+          "text": "self-attention mascarada → atenção sobre o encoder → feed-forward"
+        },
+        {
+          "label": "Linear + softmax",
+          "text": "probabilidades do próximo token"
+        }
+      ],
+      "equations": [
+        "\\mathrm{LayerNorm}(x + \\mathrm{Sublayer}(x))"
+      ],
+      "notes": [
+        "O encoder e o decoder são cada um uma pilha de N = 6 camadas idênticas",
+        "Cada sub-camada tem uma residual connection seguida de layer normalisation (fórmula acima)",
+        "Todas as sub-camadas e embeddings produzem vetores de tamanho d_model = 512",
+        "O self-attention do decoder é mascarado e as saídas são deslocadas em uma posição, de modo que a posição i só vê posições anteriores a i",
+        "Auto-regressive: gera a saída um símbolo de cada vez"
+      ]
+    },
+    {
+      "title": "Atenção de produto escalar escalado",
+      "ref": "§3.2.1, Fig. 2 (esquerda), Eq. 1",
+      "flow": [
+        {
+          "label": "Q · Kᵀ",
+          "text": "comparar cada query com todas as keys"
+        },
+        {
+          "label": "÷ √d_k",
+          "text": "escalar para baixo"
+        },
+        {
+          "label": "máscara",
+          "text": "apenas no decoder: bloquear posições futuras (−∞)"
+        },
+        {
+          "label": "softmax · V",
+          "text": "soma ponderada dos values"
+        }
+      ],
+      "equations": [
+        "\\mathrm{Attention}(Q,K,V) = \\mathrm{softmax}\\!\\left(\\frac{QK^{T}}{\\sqrt{d_k}}\\right)V"
+      ],
+      "notes": [
+        "Queries e keys têm dimensão d_k; values têm dimensão d_v",
+        "Porquê a escala: para d_k grande, os produtos escalares crescem (variância d_k) e empurram o softmax para regiões com gradientes muito pequenos",
+        "O dot-product vence o additive attention na prática: mais rápido e mais eficiente em memória através de multiplicação de matrizes otimizada",
+        "Sem escala, o additive attention supera o dot-product para d_k maior"
+      ]
+    },
+    {
+      "title": "Multi-head attention",
+      "ref": "§3.2.2, §3.2.3, Fig. 2 (direita)",
+      "equations": [
+        "\\mathrm{MultiHead}(Q,K,V) = \\mathrm{Concat}(\\mathrm{head}_1,\\dots,\\mathrm{head}_h)\\,W^{O}",
+        "\\mathrm{head}_i = \\mathrm{Attention}(QW_i^{Q},\\, KW_i^{K},\\, VW_i^{V})"
+      ],
+      "notes": [
+        "h = 8 heads em paralelo, cada um com d_k = d_v = d_model / h = 64",
+        "O custo total é semelhante ao de um único head de tamanho completo",
+        "Permite que o modelo atenda a diferentes subespaços de representação em diferentes posições; uma única cabeça média isso fora",
+        "Usado de três formas: self-attention do encoder, self-attention mascarado do decoder e atenção encoder–decoder (queries do decoder, keys e values do encoder)"
+      ]
+    },
+    {
+      "title": "Feed-forward e embeddings",
+      "ref": "§3.3, §3.4, Eq. 2",
+      "equations": [
+        "\\mathrm{FFN}(x) = \\max(0,\\, xW_1 + b_1)\\,W_2 + b_2"
+      ],
+      "notes": [
+        "Aplicado a cada posição separada e identicamente: duas camadas lineares com uma ReLU entre",
+        "Tamanho interno d_ff = 2048; tamanho de entrada e saída d_model = 512",
+        "Equivalente a duas convoluções com kernel size 1; os parâmetros diferem de camada para camada",
+        "Os embeddings de entrada, os embeddings de saída e a camada linear pré-softmax partilham uma matriz de pesos",
+        "Os pesos dos embeddings são multiplicados por √d_model"
+      ]
+    },
+    {
+      "title": "Posicional encoding",
+      "ref": "§3.5, Tabela 3 (E)",
+      "equations": [
+        "PE_{(pos,\\,2i)} = \\sin\\!\\left(pos / 10000^{2i/d_{model}}\\right)",
+        "PE_{(pos,\\,2i+1)} = \\cos\\!\\left(pos / 10000^{2i/d_{model}}\\right)"
+      ],
+      "notes": [
+        "Sem recorrência nem convolução, a ordem das palavras deve ser injetada explicitamente",
+        "Adicionado aos embeddings de entrada no fundo de ambas as pilhas (mesmo tamanho d_model)",
+        "Cada dimensão é um sinusoide; os comprimentos de onda formam uma progressão geométrica de 2π a 10000·2π",
+        "Escolhido porque o PE em pos + k é uma função linear do PE em pos, o que deve facilitar a aprendizagem de posições relativas",
+        "Position embeddings aprendidos deram resultados quase idênticos (25.7 vs 25.8 dev BLEU); os sinusoides foram mantidos porque podem extrapolar para sequências mais longas"
+      ]
+    },
+    {
+      "title": "Porquê o self-attention",
+      "ref": "§4, Tabela 1",
+      "flow": [
+        {
+          "label": "Self-attention",
+          "text": "O(n²·d) por camada · O(1) sequencial · caminho O(1)"
+        },
+        {
+          "label": "Recorrente",
+          "text": "O(n·d²) por camada · O(n) sequencial · caminho O(n)"
+        },
+        {
+          "label": "Convolucional",
+          "text": "O(k·n·d²) por camada · O(1) sequencial · caminho O(log_k n)"
+        }
+      ],
+      "notes": [
+        "Três critérios: computação por camada, quanto pode correr em paralelo e comprimento do caminho entre posições distantes",
+        "Caminhos mais curtos tornam as dependências de longo alcance mais fáceis de aprender",
+        "O self-attention é mais barato que a recorrência quando o comprimento da sequência n < tamanho da representação d, o caso habitual para frases",
+        "Self-attention restrito sobre uma vizinhança r dá caminho O(n/r); deixado para trabalho futuro",
+        "Benefício secundário: as cabeças de atenção são inspecionáveis e parecem aprender papéis sintáticos e semânticos (appendix, Figs. 3–5)"
+      ]
+    },
+    {
+      "title": "Configuração de treino",
+      "ref": "§5.1–5.4, Eq. 3",
+      "equations": [
+        "lrate = d_{model}^{-0.5} \\cdot \\min\\!\\left(step^{-0.5},\\; step \\cdot warmup^{-1.5}\\right)"
+      ],
+      "notes": [
+        "WMT 2014 EN–DE: cerca de 4.5M pares de frases, byte-pair encoding, vocabulário partilhado de cerca de 37,000 tokens",
+        "WMT 2014 EN–FR: 36M frases, vocabulário word-piece de 32,000",
+        "Batches de cerca de 25,000 tokens de origem + 25,000 tokens alvo",
+        "Uma máquina, 8 GPUs NVIDIA P100: base 100,000 passos (12 h, 0.4 s/passo); big 300,000 passos (3.5 dias, 1.0 s/passo)",
+        "Adam (β₁ = 0.9, β₂ = 0.98, ε = 10⁻⁹); a taxa de aprendizagem aquece durante 4,000 passos, depois decai com 1/√step",
+        "Regularização: residual dropout P_drop = 0.1 (base); label smoothing ε_ls = 0.1 prejudica a perplexidade, mas melhora o BLEU"
+      ]
+    },
+    {
+      "title": "Ablations and parsing",
+      "ref": "§6.1–6.3, Tabelas 3–4",
+      "notes": [
+        "Decodificação: tamanho do feixe 4, penalização de comprimento α = 0.6; média dos últimos 5 (base) ou 20 (big) checkpoints",
+        "Uma cabeça de atenção está 0.9 BLEU pior do que a melhor definição; demasiadas cabeças também prejudicam",
+        "Um tamanho de chave de atenção d_k menor prejudica a qualidade, pelo que a função de compatibilidade importa",
+        "Modelos maiores são melhores e o dropout ajuda claramente contra o sobreajuste",
+        "Modelo grande (d_model 1024, d_ff 4096, 16 cabeças, P_drop 0.3): 26.4 dev BLEU contra 25.8 para base",
+        "Análise constituinte do inglês com um Transformer de 4 camadas: 91.3 F1 (apenas WSJ, 40K frases) e 92.7 F1 (semi-supervisionado); o artigo diz que isto supera todos os modelos anteriores, exceto a Recurrent Neural Network Grammar (93.3), embora a Tabela 4 também liste um modelo multi-tarefa a 93.0"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "Qualidade de tradução WMT 2014 newstest2014 (BLEU, quanto maior melhor) e custo de treino estimado.",
+    "ref": "Tabela 2",
+    "columns": [
+      "Model",
+      "EN→DE BLEU",
+      "EN→FR BLEU",
+      "Custo de treino (FLOPs) EN→DE / EN→FR"
+    ],
+    "rows": [
+      [
+        "GNMT + RL",
+        "24.6",
+        "39.92",
+        "2.3·10¹⁹ / 1.4·10²⁰"
+      ],
+      [
+        "ConvS2S",
+        "25.16",
+        "40.46",
+        "9.6·10¹⁸ / 1.5·10²⁰"
+      ],
+      [
+        "MoE",
+        "26.03",
+        "40.56",
+        "2.0·10¹⁹ / 1.2·10²⁰"
+      ],
+      [
+        "GNMT + RL Ensemble",
+        "26.30",
+        "41.16",
+        "1.8·10²⁰ / 1.1·10²¹"
+      ],
+      [
+        "ConvS2S Ensemble",
+        "26.36",
+        "41.29",
+        "7.7·10¹⁹ / 1.2·10²¹"
+      ],
+      [
+        "Transformer (base)",
+        "27.3",
+        "38.1",
+        "3.3·10¹⁸"
+      ],
+      [
+        "Transformer (big)",
+        "28.4",
+        "41.8",
+        "2.3·10¹⁹"
+      ]
+    ],
+    "highlight": 6
+  },
+  "limitations": [
+    "O custo do Self-attention cresce com n², pelo que entradas muito longas (imagens, áudio, vídeo) precisam de atenção restrita, deixada para trabalho futuro (§4, §7)",
+    "A geração continua auto-regressiva, um token de cada vez; torná-la menos sequencial é apontado como objetivo (§7)",
+    "Avaliado em apenas dois pares de tradução e uma tarefa de análise sintática",
+    "Na análise sintática ainda fica atrás da Recurrent Neural Network Grammar generativa (92.7 vs 93.3 F1, Tabela 4)",
+    "Um d_k menor prejudica, sugerindo que o produto escalar pode não ser a melhor função de compatibilidade (§6.2)",
+    "§6.1 reporta 41.0 BLEU para EN→FR big, enquanto o resumo e a Tabela 2 reportam 41.8 (não mencionado no artigo: uma inconsistência na v7)"
+  ],
+  "glossary": [
+    {
+      "term": "Sequence transduction",
+      "def": "Transformar uma sequência noutra, por exemplo uma frase na sua tradução."
+    },
+    {
+      "term": "Self-attention",
+      "def": "Cada posição constrói a sua nova representação como uma mistura ponderada de todas as posições da mesma sequência."
+    },
+    {
+      "term": "Query, key, value",
+      "def": "Uma query é comparada com todas as keys; as pontuações de correspondência ponderam os valores que são somados."
+    },
+    {
+      "term": "Encoder–decoder attention",
+      "def": "As posições do descodificador olham para a saída do codificador para decidir o que traduzir a seguir."
+    },
+    {
+      "term": "Auto-regressive",
+      "def": "Cada output token é previsto a partir dos tokens gerados antes dele."
+    },
+    {
+      "term": "Residual connection",
+      "def": "A entrada de uma camada é adicionada de volta à sua saída, o que facilita o treino de pilhas profundas."
+    },
+    {
+      "term": "BLEU",
+      "def": "Pontuação de qualidade de tradução com base na sobreposição de n-gramas com traduções de referência; quanto maior, melhor."
+    },
+    {
+      "term": "Byte-pair encoding",
+      "def": "Divide palavras em subpalavras frequentes para que palavras raras ainda sejam cobertas."
+    },
+    {
+      "term": "Label smoothing",
+      "def": "Os alvos de treino são ligeiramente suavizados para que o modelo fique menos superconfiante."
+    },
+    {
+      "term": "d_model",
+      "def": "Largura de cada vector passado entre camadas: 512 no modelo base."
+    }
+  ],
+  "translation": {
+    "lang": "pt-PT",
+    "from": "5fc911b9052620ec",
+    "provider": "OpenRouter",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "date": "2026-11-21T03:20:16.594Z",
+    "lines": 123,
+    "untranslated": 0
+  }
+}

@@ -30,7 +30,7 @@ assert.equal(kept.ok, true, "renaming doesn't need a new test"); assert.equal(ke
 assert.equal(P.validate({ ...input, model: "other/model:free" }, tested).value.ok, null, "a new model must be tested again");
 
 // the page only ever sees the key's last 4 characters
-assert.deepEqual(Object.keys(P.publicView(v)).sort(), ["baseUrl", "checked", "id", "key", "model", "name", "note", "ok"]);
+assert.deepEqual(Object.keys(P.publicView(v)).sort(), ["baseUrl", "checked", "id", "key", "model", "name", "note", "ok", "translateModel"]);
 assert.equal(P.publicView(v).key, "…1234");
 assert.ok(!JSON.stringify(P.publicView(v)).includes("abcd1234"));
 

@@ -25,6 +25,8 @@
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --wobble: 7px 4px 8px 5px; /* slightly uneven corners */
   --card: #fffef9; --rule: #74c0fc55; --margin: #ff8787; /* study index cards */
+  /* reading a sketch: it lies on a darker desk as a raised sheet, with a bezel and a shadow */
+  --desk: #e6e5df; --sheet: 0 0 0 1px rgba(0, 0, 0, .14), 0 0 0 7px #fbfaf6, 0 0 0 8px rgba(0, 0, 0, .1), 0 26px 50px -20px rgba(0, 0, 0, .4);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -34,6 +36,7 @@
     --blue: #74c0fc; --green: #69db7c; --cyan: #66d9e8; --violet: #b197fc; --red: #ff8787; --dot: #2a2c31;
     --hatch: 9%; --tint: 5%; --h1: #74c0fc33; --h2: #b197fc33; --h3: #69db7c33; --h4: #ffd43b33;
     --card: #1d1e21; --rule: #74c0fc3a; --margin: #ff878799; color-scheme: dark;
+    --desk: #09090a; --sheet: 0 0 0 1px rgba(255, 255, 255, .12), 0 0 0 7px #1c1d21, 0 0 0 8px rgba(255, 255, 255, .07), 0 30px 60px -16px rgba(0, 0, 0, .95);
   }
 }
 :root[data-theme="dark"] {
@@ -43,6 +46,7 @@
   --blue: #74c0fc; --green: #69db7c; --cyan: #66d9e8; --violet: #b197fc; --red: #ff8787; --dot: #2a2c31;
   --hatch: 9%; --tint: 5%; --h1: #74c0fc33; --h2: #b197fc33; --h3: #69db7c33; --h4: #ffd43b33;
   --card: #1d1e21; --rule: #74c0fc3a; --margin: #ff878799; color-scheme: dark;
+  --desk: #09090a; --sheet: 0 0 0 1px rgba(255, 255, 255, .12), 0 0 0 7px #1c1d21, 0 0 0 8px rgba(255, 255, 255, .07), 0 30px 60px -16px rgba(0, 0, 0, .95);
 }
 @media (prefers-reduced-motion: reduce) { .flash.turn { animation: none; } }
 * { box-sizing: border-box; }
@@ -55,8 +59,9 @@ aside { overflow-y: auto; padding: 22px 18px 40px; display: grid; gap: 18px; ali
 #nav { grid-row: 1 / span 2; background: var(--panel); border-right: 1.5px solid var(--stroke-soft); }
 main { min-width: 0; min-height: 0; display: grid; grid-row: 2; grid-column: 2; }
 /* paper mode: the sketch frame grows to its content and the whole column scrolls, so related reads sit under it */
-#read { overflow-y: auto; min-height: 0; }
+#read { overflow-y: auto; min-height: 0; background: var(--desk); --gut: clamp(14px, 2.4vw, 30px); }
 iframe { display: block; width: 100%; height: 100%; min-height: 70vh; border: 0; background: var(--canvas); }
+#read #view { width: calc(100% - 2 * var(--gut)); margin: var(--gut) auto 0; border-radius: 12px; box-shadow: var(--sheet); }
 h1, h2, h3, .flash { font-family: var(--hand); }
 h1 { margin: 0; font-size: 1.75rem; line-height: 1.05; }
 h1 span { background: linear-gradient(transparent 60%, var(--mark) 60%, var(--mark) 92%, transparent 92%); }
@@ -85,9 +90,13 @@ button:hover { background: var(--mark); }
   padding: 10px max(20px, env(safe-area-inset-right, 0px)) 10px 24px; border-bottom: 1.5px solid var(--stroke-soft); background: var(--panel); }
 #menu #open { display: none; }
 #menu b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px var(--mono); color: var(--muted); }
-#theme { display: inline-flex; border: 1px solid var(--chip-line); border-radius: 7px; overflow: hidden; flex: none; }
-#theme button { border: 0; border-radius: 0; background: transparent; padding: 5px 12px; color: var(--muted); }
-#theme button[aria-pressed="true"] { background: var(--amber-soft); color: var(--amber-ink); font-weight: 600; }
+#theme, .seg { display: inline-flex; border: 1px solid var(--chip-line); border-radius: 7px; overflow: hidden; flex: none; }
+#theme button, .seg button { border: 0; border-radius: 0; background: transparent; padding: 5px 12px; color: var(--muted); }
+#theme button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--amber-soft); color: var(--amber-ink); font-weight: 600; }
+/* on a sketch: EN | PT, and Translate (local server only) */
+#tr { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+#tr select { font: 12px var(--mono); color: var(--ink); background: var(--chip); border: 1px solid var(--chip-line); border-radius: 6px; padding: 4px; max-width: 16ch; }
+@media (max-width: 480px) { #tr .wide { display: none; } }
 /* Discover board */
 .disc-link { font-weight: 600; border-color: var(--chip-line); border-style: dashed; }
 #disc { overflow-y: auto; padding: 28px clamp(16px, 3vw, 44px) 64px; display: grid; gap: 44px; align-content: start; }
@@ -243,7 +252,8 @@ mark { background: var(--amber-soft); color: var(--amber-ink); border-radius: 3p
 /* related reads under the sketch */
 #rel { max-width: 1240px; margin: 0 auto; padding: 8px max(16px, env(safe-area-inset-right, 0px)) 72px max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 18px; }
 @media (min-width: 700px) { #rel { padding-left: 36px; padding-right: 36px; } }
-.rel-head { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; padding-top: 22px; border-top: 1.5px dashed var(--stroke-soft); }
+.rel-head { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; padding-top: 48px; }
+.relgrid .picks { grid-template-columns: minmax(0, 1fr); }
 .rel-head h2 { font: italic 700 1.5rem/1.2 var(--hand); }
 .study-cta { margin-left: auto; text-decoration: none; font: 700 13px var(--mono); color: #1e1e1e; background: var(--amber); border: 1px solid var(--amber); border-radius: 6px; padding: 7px 14px; }
 .study-cta:hover { border-color: var(--ink); }
@@ -328,7 +338,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
 </head>
 <body>
 <div class="shell">
-  <div id="menu"><button type="button" id="open" aria-controls="nav" aria-expanded="false">Papers</button><b id="cur"></b>
+  <div id="menu"><button type="button" id="open" aria-controls="nav" aria-expanded="false">Papers</button><b id="cur"></b><span id="tr" hidden></span>
     <span id="theme" role="group" aria-label="Theme"><button type="button" data-theme="chalk">Chalk</button><button type="button" data-theme="paper">Paper</button></span></div>
   <aside id="nav" aria-label="Papers by category">
     <div><h1><span>Paper Sketches</span></h1><p class="count" id="count"></p></div>
@@ -389,21 +399,44 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
   function related(p) {
     const lib1 = p.related.map(id => byId[id]).filter(Boolean);
     const n = p.glossary.length + p.scoreboard.length;
+    // the same cards as Discover: title, then authors or source, then the text, and the action at the bottom
+    const names = a => a.length > 4 ? a.slice(0, 4).join(", ") + ` +${a.length - 4}` : a.join(", ");
+    const open = id => [sketchedIcon(), h("a", { class: "btn-open", href: "#" + encodeURIComponent(id) }, "Open your sketch")];
+    const mine = r => h("article", { class: "pick" },
+      h("a", { class: "t", href: "#" + encodeURIComponent(r.id) }, r.title),
+      r.authors.length ? h("span", { class: "by" }, names(r.authors)) : null,
+      h("p", { class: "abs" }, r.tldr),
+      h("div", { class: "row" }, open(r.id)));
+    const next = s => {
+      const sid = sketchIdOf(s.url), arxiv = /arxiv\.org\/abs\/(.+?)(?:v\d+)?$/.exec(s.url)?.[1];
+      let host = ""; try { host = new URL(s.url).hostname.replace(/^www\./, ""); } catch {}
+      let action;
+      if (sid && byId[sid]) action = open(sid);
+      else if (local) {
+        const b = h("button", arxiv ? { type: "button", class: "go", "data-sketch": arxiv } : { type: "button", class: "go" }, "Sketch it"), note = h("span", { class: "prompt" });
+        b.addEventListener("click", () => requestSketch(s.url, note));
+        action = [b, note];
+      } else {
+        const prompt = "sketch this paper " + s.url, b = h("button", { type: "button" }, "Copy prompt");
+        b.addEventListener("click", () => copyPrompt(b, prompt));
+        action = [b, h("span", { class: "prompt" }, prompt)];
+      }
+      return h("article", { class: "pick" },
+        h("a", { class: "t", href: s.url, target: "_blank", rel: "noopener" }, s.title),
+        h("span", { class: "by" }, [s.year, host].filter(Boolean).join(" · ")),
+        h("div", { class: "row" }, action));
+    };
     $("rel").replaceChildren(
       h("div", { class: "rel-head" }, h("h2", {}, "Related & next reads"),
         n ? h("a", { class: "study-cta", href: "#study/" + encodeURIComponent(p.id) }, `Study this paper: ${n} cards`) : null),
       h("div", { class: "relgrid" },
       h("section", {}, h("h3", {}, "In your library"),
-        lib1.length ? lib1.map(r => h("div", { class: "card" }, h("a", { class: "t", href: "#" + encodeURIComponent(r.id) }, r.title), h("p", {}, r.tldr)))
+        lib1.length ? h("div", { class: "picks" }, lib1.map(mine))
           : h("p", { class: "empty" }, papers.length === 1 ? "This is your only paper so far. Sketch more and related ones will show up here."
             : "Nothing in your library shares a topic with this paper yet.")),
       h("section", {}, h("h3", {}, "Worth sketching next"),
-        p.suggestions.length ? p.suggestions.map(s => {
-          const prompt = "sketch this paper " + s.url, btn = h("button", { type: "button" }, "Copy prompt");
-          btn.addEventListener("click", () => copyPrompt(btn, prompt));
-          return h("div", { class: "card" }, h("a", { class: "t", href: s.url, target: "_blank", rel: "noopener" }, s.title),
-            h("div", { class: "row" }, s.year ? h("span", {}, String(s.year)) : null, btn, h("span", { class: "prompt" }, prompt)));
-        }) : h("p", { class: "empty" }, "No suggestions were saved for this paper."))));
+        p.suggestions.length ? h("div", { class: "picks" }, p.suggestions.map(next))
+          : h("p", { class: "empty" }, "No suggestions were saved for this paper."))));
   }
 
   // ---- Discover: what to sketch next (discover.json is fetched daily by CI) ----
@@ -1094,9 +1127,27 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       edit.addEventListener("click", () => { editing = p; name.value = p.name; base.value = p.baseUrl; model.value = p.model; key.value = "";
         key.placeholder = `saved (${p.key}); leave empty to keep it`; form.querySelector("h3").textContent = "Edit " + p.name; cancel.hidden = false;
         form.scrollIntoView({ block: "nearest", behavior: "smooth" }); name.focus(); });
+      // translations (Translate to PT on a sketch) use a free model of their own: the best translator isn't the one that drives tools
+      const eff = p.translateModel || (freeModel(p.model) ? p.model : "");
+      const tsel = h("select", { "aria-label": `Free model ${p.name} translates sketches with` }, h("option", { value: eff }, eff || "choose a free model"));
+      const tnote = h("span", { class: "est" });
+      api("providers/models", { id: p.id }).then(r => {
+        const free = (r.models || []).filter(m => m.free && freeModel(m.id)).map(m => m.id);
+        if (!free.length) return;
+        if (eff && !free.includes(eff)) free.unshift(eff);
+        tsel.replaceChildren(...(eff ? [] : [h("option", { value: "" }, "choose a free model")]),
+          ...free.map(id => { const o = h("option", { value: id }, id); if (id === eff) o.selected = true; return o; }));
+      });
+      tsel.addEventListener("change", async () => {
+        if (!tsel.value) return;
+        tnote.textContent = "saving…";
+        const r = await api("providers/translate-model", { id: p.id, model: tsel.value });
+        tnote.textContent = r.status === 200 ? "saved" : (r.error || "couldn't save"); freeList = null;
+      });
       return h("div", { class: "card prov" }, h("b", {}, `${p.name} · ${p.model}`), h("span", { class: "est" }, `${p.baseUrl} · key ${p.key}`
         + (p.checked ? ` · checked ${new Date(p.checked).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "")),
-        status(p), h("div", { class: "row" }, test, edit, del, note));
+        status(p), h("label", { class: "row" }, h("span", { class: "est" }, "Translates sketches with"), tsel, tnote),
+        h("div", { class: "row" }, test, edit, del, note));
     };
     $("pane").replaceChildren(head,
       h("section", { class: "d-sec" }, h("h3", {}, "Your providers"),
@@ -1191,6 +1242,87 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     if (catPoll) note.textContent = "Updating Discover with your categories…";
   }
 
+  // ---- a sketch in European Portuguese: papers/<id>.pt.html, translated on demand by serve.mjs with a free model, never Claude ----
+  let lang = store.get("ps-lang") === "pt" ? "pt" : "en";
+  const freeModel = m => /[:-]free$/.test(m || "") && !/claude|anthropic/i.test(m || ""); // the server's rule (translate.mjs)
+  const cur = () => byId[decodeURIComponent(location.hash.slice(1))];
+  const pageOf = p => "papers/" + encodeURIComponent(p.id) + (lang === "pt" && p.translations?.pt ? ".pt" : "") + ".html";
+  const trRuns = new Map(), trChecked = new Set(); // translations this page follows: id → {done, total}
+  let freeList = null, freeAt = 0;
+  const freeProviders = async () => {
+    if (!local) return [];
+    if (!freeList || Date.now() - freeAt > 10000) {
+      freeList = await fetch("api/providers", { cache: "no-store" }).then(r => r.json())
+        .then(j => j.providers.map(x => ({ ...x, model: x.translateModel || x.model })).filter(x => freeModel(x.model))).catch(() => []);
+      freeAt = Date.now();
+    }
+    return freeList;
+  };
+  async function langBar(p) {
+    const free = await freeProviders(), pt = p.translations?.pt, run = trRuns.get(p.id), kids = [];
+    if (cur() !== p) return;
+    if (pt) {
+      const sw = h("span", { class: "seg", role: "group", "aria-label": "Language of the sketch" },
+        h("button", { type: "button", "data-lang": "en", "aria-pressed": String(lang === "en"), title: "English" }, "EN"),
+        h("button", { type: "button", "data-lang": "pt", "aria-pressed": String(lang === "pt"), title: "Português (Portugal)", lang: "pt-PT" }, "PT"));
+      sw.addEventListener("click", e => { const v = e.target.closest("button")?.dataset.lang; if (v && v !== lang) { lang = v; store.set("ps-lang", v); show(); } });
+      kids.push(sw);
+    }
+    if (local && !run && !trChecked.has(p.id)) { // a translation started before this page was (re)loaded
+      trChecked.add(p.id);
+      fetch("api/translate?id=" + encodeURIComponent(p.id), { cache: "no-store" }).then(r => r.json()).then(s => { if (s.status === "running") follow(p); }).catch(() => {});
+    }
+    if (local) {
+      let prov = free.find(x => "provider:" + x.id === store.get("ps-tr-provider")) || free[0];
+      if (run) kids.push(h("button", { type: "button", disabled: "", "aria-label": run.total ? `Translating, ${run.done} of ${run.total} lines` : "Translating" },
+        h("span", { class: "wide" }, "Translating "), run.total ? `${run.done}/${run.total}…` : "…"));
+      else {
+        if (free.length > 1) {
+          const sel = h("select", { "aria-label": "Model for translations" }, free.map(x => {
+            const o = h("option", { value: x.id }, x.model.replace(/^.*\//, "")); if (x === prov) o.selected = true; return o; }));
+          sel.addEventListener("change", () => { prov = free.find(x => x.id === sel.value); store.set("ps-tr-provider", "provider:" + prov.id); });
+          kids.push(sel);
+        }
+        const via = prov ? ` with ${prov.name} · ${prov.model} (free, not Claude)` : "";
+        const b = h("button", pt?.stale ? { type: "button", class: "go" } : { type: "button" },
+          ...(!pt ? ["Translate", h("span", { class: "wide" }, " to PT")] : [pt.stale ? "Update PT" : "↻"]));
+        b.title = !pt ? "Translate this sketch into European Portuguese" + via
+          : (pt.stale ? "The sketch changed since it was translated. Translate again" : `Translated with ${pt.model}`
+            + (pt.untranslated ? `; ${pt.untranslated} line${pt.untranslated > 1 ? "s" : ""} stayed in English` : "") + ". Translate again") + via;
+        if (pt && !pt.stale) b.setAttribute("aria-label", "Translate again");
+        b.addEventListener("click", async () => {
+          if (!prov) { location.hash = "providers"; toast("Add a free model (an id ending in :free) to translate sketches.", 5000); return; }
+          b.disabled = true;
+          const r = await api("translate", { id: p.id, provider: "provider:" + prov.id }).catch(() => ({ status: 0, error: "The local server didn't answer. Is serve.mjs still running?" }));
+          if (r.status !== 202) { b.disabled = false; toast(r.error || "Couldn't start the translation.", 5000); return; }
+          follow(p);
+        });
+        kids.push(b);
+      }
+    }
+    $("tr").replaceChildren(...kids); $("tr").hidden = !kids.length;
+  }
+  async function follow(p) {
+    if (trRuns.has(p.id)) return;
+    trRuns.set(p.id, { done: 0, total: 0 });
+    if (cur() === p) langBar(p);
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1500));
+      const s = await fetch("api/translate?id=" + encodeURIComponent(p.id), { cache: "no-store" }).then(r => r.json())
+        .catch(() => ({ status: "failed", error: "The local server didn't answer. Is serve.mjs still running?" }));
+      if (s.status === "running") { trRuns.set(p.id, s); if (cur() === p) langBar(p); continue; }
+      trRuns.delete(p.id);
+      if (s.status === "done") {
+        p.translations = { ...p.translations, pt: s.pt };
+        if (cur() === p) { lang = "pt"; store.set("ps-lang", "pt"); $("view").dataset.src = ""; } // reload, even if it was already the PT page
+        const what = s.pt.untranslated ? `translated; ${s.pt.untranslated} line${s.pt.untranslated > 1 ? "s" : ""} stayed in English.` : "translated into Portuguese.";
+        toast(cur() === p ? what[0].toUpperCase() + what.slice(1) : p.title + ": " + what, 4000);
+      } else toast(s.error || "The translation failed.", 8000);
+      if (cur() === p) show();
+      return;
+    }
+  }
+
   const VIEWS = { study, map, terms, history, providers: providersView, categories: categoriesView },
     NAMES = { study: "Study cards", map: "Map of your library", terms: "All terms", history: "Sketch history", providers: "Model providers",
       categories: "arXiv categories" };
@@ -1199,6 +1331,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     const want = decodeURIComponent(location.hash.slice(1)), p = byId[want], [view, arg] = want.split("/");
     const mode = p ? "paper" : VIEWS[view] ? view : "discover"; // empty hash, #discover or an unknown id: the Discover home page
     $("read").hidden = $("view").hidden = $("rel").hidden = mode !== "paper"; $("disc").hidden = mode !== "discover"; $("pane").hidden = !VIEWS[mode];
+    if (mode !== "paper") $("tr").hidden = true;
     $("pane").dataset.view = VIEWS[mode] ? mode : "";
     const home = mode !== "paper";
     document.querySelector(".shell").classList.toggle("discover", home);
@@ -1206,7 +1339,9 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     $("nav").classList.remove("open"); $("open").setAttribute("aria-expanded", "false");
     if (VIEWS[mode]) { document.title = NAMES[mode] + " · Paper Sketches"; $("cur").textContent = NAMES[mode]; $("pane").scrollTop = 0; VIEWS[mode](arg || ""); return; }
     if (home) { document.title = "Discover · Paper Sketches"; $("cur").textContent = "Discover"; discover(); return; }
-    if ($("view").dataset.id !== p.id) { $("view").src = "papers/" + encodeURIComponent(p.id) + ".html"; $("view").dataset.id = p.id; $("read").scrollTop = 0; }
+    const src = pageOf(p); // switching EN / PT keeps the reading position
+    if ($("view").dataset.src !== src) { if ($("view").dataset.id !== p.id) $("read").scrollTop = 0; $("view").src = src; $("view").dataset.src = src; $("view").dataset.id = p.id; }
+    langBar(p);
     document.title = p.title + " · Paper Sketches";
     $("cur").textContent = p.title;
     related(p);
@@ -1230,9 +1365,9 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     w.psToast = toast; // the sketch's own toast would land at the bottom of a very tall frame
     fitObs?.disconnect(); fitObs = new w.ResizeObserver(fit); fitObs.observe(d.body); fit();
   });
-  function toast(msg) {
+  function toast(msg, ms = 2000) {
     document.querySelector(".toast")?.remove();
-    const t = h("div", { class: "toast", role: "status" }, msg); document.body.append(t); setTimeout(() => t.remove(), 2000);
+    const t = h("div", { class: "toast", role: "status" }, msg); document.body.append(t); setTimeout(() => t.remove(), ms);
   }
   $("open").addEventListener("click", () => { const o = $("nav").classList.toggle("open"); $("open").setAttribute("aria-expanded", String(o)); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") $("nav").classList.remove("open"); });

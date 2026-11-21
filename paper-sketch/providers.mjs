@@ -45,7 +45,7 @@ export async function save(file, list) {
 
 // For the page: everything but the key.
 export const publicView = p => ({ id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, ok: p.ok, note: p.note, checked: p.checked,
-  key: p.apiKey ? "…" + p.apiKey.slice(-4) : "" });
+  key: p.apiKey ? "…" + p.apiKey.slice(-4) : "", translateModel: p.translateModel || "" });
 
 // The model id a job uses for a provider, next to Claude's own ids in the picker.
 export const pickerId = p => "provider:" + p.id;

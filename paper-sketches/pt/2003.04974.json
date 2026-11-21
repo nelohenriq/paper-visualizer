@@ -1,0 +1,317 @@
+{
+  "title": "Transformer++",
+  "authors": [
+    "Prakhar Thapak",
+    "Prodip Hore"
+  ],
+  "venue": "arXiv 2003.04974 · American Express",
+  "url": "https://arxiv.org/abs/2003.04974",
+  "tldr": "Substituir metade dos cabeças de atenção do Transformer por cabeças de contexto baseadas em convolução, e treinar o encoder para também etiquetar partes do discurso e entidades nomeadas eleva as pontuações de tradução WMT 2014 para 32.1 BLEU (En-De) e 44.6 BLEU (En-Fr).",
+  "categories": [
+    "cs.CL",
+    "cs.LG",
+    "stat.ML"
+  ],
+  "suggestions": [
+    {
+      "title": "Weighted Transformer Network for Machine Translation",
+      "url": "https://arxiv.org/abs/1711.02132",
+      "year": 2017
+    },
+    {
+      "title": "Learning Hard Retrieval Decoder Attention for Transformers",
+      "url": "https://arxiv.org/abs/2009.14658",
+      "year": 2020
+    },
+    {
+      "title": "Multi-Unit Transformers for Neural Machine Translation",
+      "url": "https://arxiv.org/abs/2010.10743",
+      "year": 2020
+    }
+  ],
+  "motifs": [
+    "matrix",
+    "tokens",
+    "network",
+    "layers",
+    "wave"
+  ],
+  "scoreboard": [
+    {
+      "value": "32.1",
+      "label": "BLEU, WMT 2014 English→German",
+      "note": "1.4 BLEU acima do melhor resultado existente, Diversificação de Dados (Secção V)"
+    },
+    {
+      "value": "44.6",
+      "label": "BLEU, WMT 2014 English→French",
+      "note": "1.1 BLEU acima do melhor resultado existente, MUSE (Secção V)"
+    },
+    {
+      "value": "+1.8 / +1.9",
+      "label": "BLEU sobre Transformer da nova multi-head sozinha (En-De / En-Fr)",
+      "note": "antes de adicionar treino POS e NER (Secção V)"
+    },
+    {
+      "value": "212M",
+      "label": "parâmetros do Transformer++",
+      "note": "vs 213M para o Transformer (Tabela V)"
+    },
+    {
+      "value": "0.21 → 0.39",
+      "label": "similaridade cosseno de 'fire' e 'mountain'",
+      "note": "self-attention vs o método proposto, um exemplo de frase (Secção V)"
+    }
+  ],
+  "bigPicture": [
+    {
+      "label": "Problema",
+      "text": "Algumas dependências de palavras são difíceis de modelar diretamente palavra-a-palavra com auto-atencão global."
+    },
+    {
+      "label": "Idea-chave",
+      "text": "Também modelar dependências palavra-contexto, onde o contexto resume a frase."
+    },
+    {
+      "label": "Método",
+      "text": "Metade das cabeças são auto-atencão, metade são convolução de atenção; o encoder também aprende POS e NER."
+    },
+    {
+      "label": "Treino",
+      "text": "Mesmo setup WMT 2014 que o Transformer, com rótulos multi-tarefa POS/NER do Spacy."
+    },
+    {
+      "label": "Resultado",
+      "text": "32.1 BLEU no En-De e 44.6 BLEU no En-Fr, novo estado da arte conforme reportado."
+    }
+  ],
+  "panels": [
+    {
+      "title": "Arquitetura geral",
+      "ref": "§III, Fig. 1",
+      "flow": [
+        {
+          "label": "Encoder base",
+          "text": "2 camadas, também treinadas para POS e NER"
+        },
+        {
+          "label": "Encoder padrão",
+          "text": "pelo menos 1 encoder Transformer em cima"
+        },
+        {
+          "label": "Decoder",
+          "text": "N camadas com o multi-head misto"
+        }
+      ],
+      "notes": [
+        "Encoder-decoder como no Transformer",
+        "De H cabeças: H/2 auto-atencão, H/2 convolução de atenção",
+        "Cabeças de auto-atencão modelam dependências palavra-a-palavra",
+        "Cabeças de convolução modelam dependências palavra-contexto",
+        "Conexões residuais e normalização de camada em todo o lado"
+      ]
+    },
+    {
+      "title": "Encoder com POS e NER",
+      "ref": "§III-A, Fig. 2",
+      "flow": [
+        {
+          "label": "Encoder 1",
+          "text": "multi-tarefa: tradução + tagging POS"
+        },
+        {
+          "label": "Encoder 2",
+          "text": "multi-tarefa: tradução + NER"
+        },
+        {
+          "label": "Encoder",
+          "text": "Estilo Transformer, produz o output de contexto"
+        }
+      ],
+      "notes": [
+        "Encoder base: N=2 camadas, cada uma com multi-head, feed-forward, depois uma camada linear + softmax para rótulos POS/NER",
+        "POS faz o encoder assistir à função sintática",
+        "NER empurra-o para extração de informações",
+        "Rótulos vêm da biblioteca Spacy",
+        "O decoder não tem camada extra POS/NER"
+      ]
+    },
+    {
+      "title": "Convolução de atenção",
+      "ref": "§III-C2, Fig. 3, Eq. 2–4",
+      "flow": [
+        {
+          "label": "Secção adaptativa",
+          "text": "convolução depthwise causal dilada dá o contexto local de cada palavra"
+        },
+        {
+          "label": "Query adaptativo",
+          "text": "soma ponderada por softmax de uma projeção dá um query de nível de frase"
+        },
+        {
+          "label": "DynamicConv",
+          "text": "combinar contexto local com o query"
+        }
+      ],
+      "notes": [
+        "Os pesos do kernel são softmax-normalizados sobre a janela F, de modo que cada palavra é uma média ponderada do seu contexto",
+        "Convolução causal evita fugas de informação",
+        "Dilatação alarga o campo receptivo",
+        "Convolução depthwise reduz parâmetros de d²F para dF",
+        "LocalConv desempenha o papel da chave, DynamicConv desempenha o papel do valor"
+      ],
+      "equations": [
+        "LocalConv(S,W_A,t,d)=Conv(S,softmax(W_A),t,d);\\;W_A\\in\\mathbb{R}^{F\\times d}",
+        "Query=\\sum_{t=1}^{T}(SW^{S})_{t}\\,softmax_{t}(S\\times W^{Q});\\;W^{Q}\\in\\mathbb{R}^{d},\\,W^{S}\\in\\mathbb{R}^{d\\times d}",
+        "DynamicConv(S,t,d)=Conv1D(LocalConv,Query)"
+      ]
+    },
+    {
+      "title": "Atenção multi-head mista",
+      "ref": "§III-C1, §III-D, Eq. 1, 5",
+      "flow": [
+        {
+          "label": "H/2 heads",
+          "text": "atenção dot-product escalado self-attention"
+        },
+        {
+          "label": "H/2 heads",
+          "text": "atenção convolution"
+        },
+        {
+          "label": "Concat + W^O",
+          "text": "camada linear conjunta"
+        }
+      ],
+      "notes": [
+        "Saídas de ambos os tipos de head são concatenadas e passadas por uma camada linear, como no Transformer",
+        "Os autores dizem que as cabeças palavra-contexto complementam as tradicionais",
+        "Custo por camada: convolução separável depthwise O(f·n·d) vs self-attention O(n²·d)",
+        "Ambos precisam de O(1) operações sequenciais; o artigo chama o custo adicionado comparável"
+      ],
+      "equations": [
+        "Attention(K,Q,V)=softmax(QK^{T}/\\sqrt{d_{k}})V",
+        "MultiHead(S)=Concat(head_1,\\dots,head_H)W^{O}"
+      ]
+    },
+    {
+      "title": "Dados e treino",
+      "ref": "§IV",
+      "notes": [
+        "WMT 2014 En-De e En-Fr; validar em newstest2013, testar em newstest2014",
+        "Adam com a taxa de learning rate do Transformer; byte-pair encoding",
+        "Dropout 0.25 (En-De), 0.15 (En-Fr); residual e embedding dropout 0.10; DropConnect na convolução",
+        "4 GPUs, 320K steps, gradients acumulados em 10 steps",
+        "N=5 blocks, H=16, kernel sizes F=3,5,7,11,15 por block",
+        "Últimos 10 checkpoints averaged; beam 5, length penalty α=0.5"
+      ]
+    },
+    {
+      "title": "Experiments e o exemplo 'fire'",
+      "ref": "§V, Table V",
+      "notes": [
+        "Apenas novo multi-head bate o Transformer por 1.8 BLEU (En-De) e 1.9 BLEU (En-Fr)",
+        "Adicionar treino POS e NER dá o final 32.1 e 44.6",
+        "Em 'There is a fire in the mountain', similaridade cosseno de 'fire' e 'mountain' é 0.21 com self-attention, 0.39 com o método proposto",
+        "Autores leem isto como as palavras a aproximarem-se no space de embedding"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "BLEU no WMT 2014 newstest2014 (Tabela V, recortado)",
+    "ref": "Table V",
+    "columns": [
+      "Modelo",
+      "Parâmetros",
+      "WMT En-De",
+      "WMT En-Fr"
+    ],
+    "rows": [
+      [
+        "Transformer",
+        "213M",
+        "28.4",
+        "41.8"
+      ],
+      [
+        "Convolução Leve e Dinâmica",
+        "213M",
+        "29.7",
+        "43.2"
+      ],
+      [
+        "Diversificação de Dados",
+        "209M",
+        "30.7",
+        "-"
+      ],
+      [
+        "MUSE",
+        "-",
+        "29.9",
+        "43.5"
+      ],
+      [
+        "Transformer++",
+        "212M",
+        "32.1",
+        "44.6"
+      ]
+    ],
+    "highlight": 4
+  },
+  "limitations": [
+    "Trabalho futuro listado pelos autores: o número de pilhas de encoder e decoder necessário, o valor da nova multi-head e a sensibilidade aos parâmetros não foram estudados.",
+    "Apenas duas tarefas de tradução são testadas (WMT 2014 En-De e En-Fr). (not stated in the paper)",
+    "Não há tabela de ablação separada para POS vs NER vs heads de convolução; apenas o ganho em prosa de 1.8 e 1.9 BLEU para a nova multi-head sozinha. (not stated in the paper)",
+    "Não foram reportados variância ou múltiplos runs. (not stated in the paper)",
+    "A similaridade 'fire'/'mountain' é um exemplo de frase único. (not stated in the paper)"
+  ],
+  "glossary": [
+    {
+      "term": "BLEU",
+      "def": "Uma pontuação que compara traduções de máquina com traduções de referência; maior é melhor."
+    },
+    {
+      "term": "Multi-head attention",
+      "def": "Várias operações de atenção executam-se em paralelo, cada uma num subspace diferente do embedding."
+    },
+    {
+      "term": "Query, key, value",
+      "def": "Três projeções aprendidas dos embeddings das palavras; atenção compara queries a keys e usa os scores para weight values."
+    },
+    {
+      "term": "Depthwise separable convolution",
+      "def": "Uma convolução aplicada por canal, com muitos poucos parâmetros (dF em vez de d²F)"
+    },
+    {
+      "term": "Dilated causal convolution",
+      "def": "Uma convolução que salta posições para alargar a sua janela e olha apenas para tokens anteriores."
+    },
+    {
+      "term": "POS tagging",
+      "def": "Rótulo de cada palavra com a sua parte da fala, como nome ou verbo."
+    },
+    {
+      "term": "NER",
+      "def": "Reconhecimento de entidades nomeadas: encontrar nomes de pessoas, lugares e organizações em texto."
+    },
+    {
+      "term": "Multi-task learning",
+      "def": "Treinar um modelo em várias tarefas de uma só vez, aqui tradução com POS ou NER."
+    },
+    {
+      "term": "WMT 2014",
+      "def": "Um benchmark padrão de machine translation, aqui inglês para alemão e inglês para francês."
+    }
+  ],
+  "translation": {
+    "lang": "pt-PT",
+    "from": "b686b4fdd9771663",
+    "provider": "OpenRouter",
+    "model": "nvidia/nemotron-3.5-lightning:free",
+    "date": "2026-11-21T03:14:08.000Z",
+    "lines": 104,
+    "untranslated": 0
+  }
+}
