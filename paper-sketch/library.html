@@ -182,8 +182,15 @@ kbd { font: inherit; font-size: 13px; border: 1.5px solid var(--muted); border-r
   border: 2px solid var(--line); border-radius: 4px 7px 5px 6px; box-shadow: 3px 3px 0 -1px var(--card), 3px 3px 0 1px var(--line); }
 .pile.empty-pile b { box-shadow: none; color: var(--muted); border-style: dashed; }
 /* map */
-.mapwrap { overflow: auto hidden;border: 2px dashed var(--line); border-radius: var(--wobble); background: var(--canvas); }
-.mapwrap svg { display: block; width: 100%; min-width: 640px; height: auto; font-family: var(--hand); }
+.mapwrap { overflow: clip; border: 2px dashed var(--line); border-radius: var(--wobble); background: var(--canvas); }
+.mapwrap svg { display: block; width: 100%; height: auto; font-family: var(--hand); user-select: none; -webkit-user-select: none;
+  touch-action: pan-y; } /* one finger still scrolls the page; two fingers pinch the map */
+.mapwrap.zoomed svg { touch-action: none; cursor: grab; } .mapwrap.grabbing svg { cursor: grabbing; }
+/* the zoom buttons ride along at the map's top right while a tall map scrolls past; height 0 so they sit over the map */
+.zoombar { position: sticky; top: 0; z-index: 2; height: 0; display: flex; justify-content: flex-end; align-items: flex-start; gap: 4px; padding-right: 8px; }
+.zoombar button { margin-top: 8px; box-shadow: 0 2px 8px rgb(0 0 0 / .35); min-width: 34px; min-height: 34px; padding: 0 8px; font-size: 17px; line-height: 1; }
+/* unavailable (− and ⤢ before you zoom in): dimmed, but solid enough to read over the map */
+.zoombar button:disabled, .zoombar button:disabled:hover { opacity: .6; background: var(--chip); border-color: var(--chip-line); cursor: default; }
 .mapwrap a:hover .lbl, .mapwrap a:focus .lbl { text-decoration: underline; }
 .mapwrap .ghost { cursor: copy; } .mapwrap .asked { opacity: .45; }
 /* shared terms: the map fades except the chosen pair; the side panel holds that pair's small terms map */
@@ -872,6 +879,89 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
   const pairsOf = new Map((lib.shared || []).map(p => [p.a + "|" + p.b, p]));
   let pendingTerm = null; // a term to scroll to when the A to Z page opens
 
+  // ---- pan and zoom: the map's viewBox shrinks and moves, so labels grow as you zoom in ----
+  // full: the whole map in SVG units; moved(): runs after every change (the open card follows its label)
+  function zoomable(svg, wrap, full, moved) {
+    const MAX = 8, ratio = full.h / full.w, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let vb = { ...full }, glide = 0;
+    const zoomed = () => vb.w < full.w - 1e-6;
+    const fit = v => { const w = Math.min(full.w, Math.max(full.w / MAX, v.w)), h = w * ratio;
+      return { w, h, x: Math.min(full.x + full.w - w, Math.max(full.x, v.x)), y: Math.min(full.y + full.h - h, Math.max(full.y, v.y)) }; };
+    const set = v => {
+      vb = fit(v); svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+      wrap.classList.toggle("zoomed", zoomed());
+      out.disabled = reset.disabled = !zoomed(); inn.disabled = vb.w <= full.w / MAX + 1e-6;
+      moved();
+    };
+    // zoom by k, keeping the point under (cx, cy) in place; the map's centre when no point is given
+    const around = (k, cx, cy, from = vb) => {
+      const r = svg.getBoundingClientRect(), fx = cx == null ? .5 : (cx - r.left) / r.width, fy = cy == null ? .5 : (cy - r.top) / r.height;
+      const w = Math.min(full.w, Math.max(full.w / MAX, from.w / k)), h = w * ratio;
+      return { x: from.x + fx * from.w - fx * w, y: from.y + fy * from.h - fy * h, w, h };
+    };
+    const animate = to => {
+      cancelAnimationFrame(glide); to = fit(to);
+      if (still) return set(to);
+      const from = { ...vb }, t0 = performance.now();
+      const step = now => { const t = Math.min(1, (now - t0) / 180), e = 1 - (1 - t) ** 3;
+        set({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e });
+        if (t < 1) glide = requestAnimationFrame(step); };
+      glide = requestAnimationFrame(step);
+    };
+    const btn = (text, label, fn) => { const b = h("button", { type: "button", "aria-label": label, title: label }, text); b.addEventListener("click", fn); return b; };
+    const inn = btn("+", "Zoom in", () => animate(around(1.6))), out = btn("−", "Zoom out", () => animate(around(1 / 1.6))),
+      reset = btn("⤢", "Show the whole map", () => animate(full));
+    wrap.prepend(h("div", { class: "zoombar" }, inn, out, reset));
+
+    // Ctrl + scroll, and a trackpad pinch (which the browser sends as Ctrl + scroll); a plain scroll still scrolls the page
+    wrap.addEventListener("wheel", e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault(); cancelAnimationFrame(glide);
+      set(around(Math.exp(-e.deltaY * (e.deltaMode ? 16 : 1) * .0025), e.clientX, e.clientY));
+    }, { passive: false });
+    svg.addEventListener("dblclick", e => { if (e.target === svg) animate(around(2, e.clientX, e.clientY)); });
+
+    // drag to move (once zoomed in), two fingers to pinch; a drag never counts as a click on what it started on
+    const pts = new Map(); let dragged = false;
+    svg.addEventListener("pointerdown", e => {
+      if (e.pointerType === "mouse" && e.button) return;
+      if (!pts.size) dragged = false;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+    });
+    svg.addEventListener("pointermove", e => {
+      const prev = pts.get(e.pointerId); if (!prev) return;
+      const r = svg.getBoundingClientRect(), now = [e.clientX, e.clientY];
+      if (pts.size === 1) {
+        if (!dragged) { if (!zoomed() || Math.hypot(now[0] - prev[0], now[1] - prev[1]) < 5) return; dragged = true; svg.setPointerCapture(e.pointerId); wrap.classList.add("grabbing"); }
+        const k = vb.w / r.width; cancelAnimationFrame(glide);
+        set({ ...vb, x: vb.x - (now[0] - prev[0]) * k, y: vb.y - (now[1] - prev[1]) * k });
+      } else {
+        const other = [...pts].find(([id]) => id !== e.pointerId)[1];
+        const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+        const m0 = mid(prev, other), m1 = mid(now, other), v = around(gap(now, other) / gap(prev, other), m0[0], m0[1]);
+        dragged = true; cancelAnimationFrame(glide);
+        set({ ...v, x: v.x - (m1[0] - m0[0]) * v.w / r.width, y: v.y - (m1[1] - m0[1]) * v.w / r.width });
+      }
+      pts.set(e.pointerId, now);
+    });
+    const lift = e => { pts.delete(e.pointerId); if (!pts.size) wrap.classList.remove("grabbing"); };
+    svg.addEventListener("pointerup", lift); svg.addEventListener("pointercancel", lift);
+    svg.addEventListener("click", e => { if (dragged) { e.preventDefault(); e.stopImmediatePropagation(); dragged = false; } }, true);
+
+    // keys, with focus anywhere on the map: + and − zoom, 0 shows it all, arrows move once zoomed in
+    wrap.addEventListener("keydown", e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const pan = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (e.key === "+" || e.key === "=") animate(around(1.6));
+      else if (e.key === "-") animate(around(1 / 1.6));
+      else if (e.key === "0") animate(full);
+      else if (pan && zoomed()) animate({ ...vb, x: vb.x + pan[0] * vb.w * .25, y: vb.y + pan[1] * vb.h * .25 });
+      else return;
+      e.preventDefault();
+    });
+    set(vb);
+  }
+
   function map() {
     const ghosts = store.get("ps-map-ghosts") === "1"; // suggested reads start hidden: 40 of them shrank every label to 7px
     const shared = store.get("ps-map-shared") === "1"; // so do the green shared-term lines and their labels
@@ -940,7 +1030,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
         label(r.x + r.w / 2, r.y + 14, [r.text], 0, { "font-size": 14, "font-weight": 700, fill: C.ink })), () => openPair(e.pair), full + ": show the terms these two papers share");
       svg.append(pill); hot.get(e.pair).push(pill, nodeEl.get(e.a.key), nodeEl.get(e.b.key));
     });
-    const panel = h("aside", { class: "termpanel", "aria-label": "Shared terms" }), grid = h("div", { class: "mapgrid" }, h("div", { class: "mapwrap" }, svg), panel);
+    const panel = h("aside", { class: "termpanel", "aria-label": "Shared terms" }), wrapEl = h("div", { class: "mapwrap" }, svg), grid = h("div", { class: "mapgrid" }, wrapEl, panel);
     let opener = null; // the green label that opened the card, to put focus back on close
     function openPair(key) {
       svg.classList.add("focus"); svg.querySelectorAll(".hot").forEach(el => el.classList.remove("hot")); hot.get(key).forEach(el => el.classList.add("hot"));
@@ -950,7 +1040,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       place(opener.getBoundingClientRect());
     }
     // put the card under the label (above it when there's no room), inside the map's box
-    function place(at) {
+    function place(at, scroll = true) {
       const g = grid.getBoundingClientRect(), pad = 12;
       panel.style.maxHeight = Math.max(260, g.height - 2 * pad) + "px";
       const pw = panel.offsetWidth, ph = panel.offsetHeight;
@@ -958,7 +1048,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       const below = at.bottom - g.top + 10, above = at.top - g.top - ph - 10;
       const top = below + ph <= g.height - pad ? below : above >= pad ? above : Math.max(pad, Math.min(below, g.height - ph - pad));
       panel.style.left = left + "px"; panel.style.top = top + "px";
-      panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (scroll) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
     function closePair() {
       const wasInside = panel.contains(document.activeElement);
@@ -968,6 +1058,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     }
     svg.addEventListener("click", e => { if (e.target === svg) closePair(); }); // a click on empty map closes the panel
     grid.addEventListener("keydown", e => { if (e.key === "Escape") closePair(); });
+    zoomable(svg, wrapEl, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, () => opener && place(opener.getBoundingClientRect(), false));
     const toggle = h("input", { type: "checkbox", id: "ghosts" }); toggle.checked = ghosts;
     toggle.addEventListener("change", () => { store.set("ps-map-ghosts", toggle.checked ? "1" : "0"); map(); });
     const sharedToggle = h("input", { type: "checkbox", id: "shared-terms" }); sharedToggle.checked = shared;
@@ -977,7 +1068,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       h("div", { class: "d-head" }, h("h2", {}, h("span", {}, "Map of your library")),
         h("p", {}, `How your ${papers.length} sketches connect. Click a paper to open it${local ? ", or a dashed one to get it ready to sketch" : ""}; `
           + (!nShared ? "green lines appear when two sketches share terms. " : shared ? "click a green line's label to see the terms two papers share. "
-            : "turn on shared terms to see which sketches share terms. ") + "Hover anything for a note."),
+            : "turn on shared terms to see which sketches share terms. ") + "Hover anything for a note. Zoom with + and −, a pinch or Ctrl + scroll; drag to move around."),
         nShared ? h("div", { class: "row", style: "margin-top:10px" }, sharedToggle,
           h("label", { for: "shared-terms" }, `Show shared terms (${nShared} pair${nShared > 1 ? "s" : ""} of sketches)`)) : null,
         h("div", { class: "row", style: "margin-top:4px" }, toggle, h("label", { for: "ghosts" }, `Show suggested next reads (${nGhosts > MAX_GHOSTS ? `top ${MAX_GHOSTS} of ${nGhosts}` : nGhosts})`), h("span", { class: "prompt", id: "map-note" }))),
