@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { parseRss, parseAtom, vocabulary, rank, chooseTopics, onTopic } from "./discover-lib.mjs";
+import { parseRss, parseAtom, vocabulary, rank, chooseTopics, onTopic, rssMailing } from "./discover-lib.mjs";
 import { categoryName } from "./categories.mjs";
 
 const [papersDir, outPath, interestsArg] = process.argv.slice(2);
@@ -83,8 +83,13 @@ const trending = rank(followed ? top.filter(t => onTopic(t, cats)) : top, allVoc
 
 // ---- per category: today's mailing, or the most recent submissions ----
 const categories = [];
+let mailing = ""; // the newest mailing date any feed carried: serve.mjs refetches until the expected one shows up
 for (const code of cats) {
-  const feed = await attempt(`arXiv feed ${code}`, async () => parseRss(await arxiv(`https://rss.arxiv.org/rss/${code}`)), []);
+  const feed = await attempt(`arXiv feed ${code}`, async () => {
+    const xml = await arxiv(`https://rss.arxiv.org/rss/${code}`), date = rssMailing(xml);
+    if (date > mailing) mailing = date;
+    return parseRss(xml);
+  }, []);
   let items = feed.filter(i => i.type === "new" || i.type === "cross"), source = "new";
   const counts = { new: feed.filter(i => i.type === "new").length, cross: feed.filter(i => i.type === "cross").length };
   if (!items.length) { // weekends and holidays: no mailing
@@ -99,11 +104,11 @@ for (const code of cats) {
 
 const repo = process.env.GITHUB_REPOSITORY; // set by GitHub Actions, e.g. owner/name
 const out = {
-  updated: new Date().toISOString(), personal, followed, trending, categories, errors,
+  updated: new Date().toISOString(), mailing, personal, followed, trending, categories, errors,
   topics: cats.map(code => ({ code, name: categoryName(code) })),
   unfollowed: topics.unfollowed.map(code => ({ code, name: categoryName(code), lastSketched: last.get(code) })),
   editUrl: repo ? `https://github.com/${repo}/edit/${process.env.GITHUB_REF_NAME || "main"}/interests.json` : null
 };
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, JSON.stringify(out, null, 1));
-console.log(`discover: ${categories.length} categories, ${trending.length} trending, ${errors.length} error(s)${errors.length ? "\n- " + errors.join("\n- ") : ""}`);
+console.log(`discover: mailing ${mailing || "none"}, ${categories.length} categories, ${trending.length} trending, ${errors.length} error(s)${errors.length ? "\n- " + errors.join("\n- ") : ""}`);

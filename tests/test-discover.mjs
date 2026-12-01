@@ -1,6 +1,6 @@
 // Test for paper-sketch/discover-lib.mjs. Usage: node tests/test-discover.mjs
 import assert from "node:assert/strict";
-import { parseRss, parseAtom, vocabulary, rank, chooseTopics, onTopic } from "../paper-sketch/discover-lib.mjs";
+import { parseRss, parseAtom, vocabulary, rank, chooseTopics, onTopic, expectedMailing, announcedAt, rssMailing, discoverStale } from "../paper-sketch/discover-lib.mjs";
 import { categoryName } from "../paper-sketch/categories.mjs";
 
 const rss = `<?xml version="1.0"?><rss xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>
@@ -83,4 +83,30 @@ assert.equal(onTopic({ categories: ["q-fin.TR"] }, ["cs.CL"]), false);
 assert.equal(categoryName("cs.CL"), "Computation and Language");
 assert.equal(categoryName("xx.YY"), "xx.YY");
 
-console.log("OK: RSS/Atom parsing, vocabulary, ranking, sketched flag, category names");
+// freshness: arXiv announces Sun–Thu 20:00 New York time; the mailing is dated the next weekday
+const at = s => new Date(s);
+assert.equal(expectedMailing(at("2026-12-01T00:34:00Z")), "2026-11-30", "Mon 19:34 EST: Monday's mailing, Tuesday's not out yet");
+assert.equal(expectedMailing(at("2026-12-01T01:00:00Z")), "2026-12-01", "Mon 20:00 EST: Tuesday's mailing is out");
+assert.equal(expectedMailing(at("2026-12-04T03:00:00Z")), "2026-12-04", "Thu 22:00 EST: Friday's mailing");
+assert.equal(expectedMailing(at("2026-12-05T18:00:00Z")), "2026-12-04", "Saturday: still Friday's");
+assert.equal(expectedMailing(at("2026-12-06T23:00:00Z")), "2026-12-04", "Sunday 18:00 EST: still Friday's");
+assert.equal(expectedMailing(at("2026-12-07T01:30:00Z")), "2026-12-07", "Sunday 20:30 EST: Monday's");
+assert.equal(expectedMailing(at("2026-07-14T00:30:00Z")), "2026-07-14", "summer (EDT): Mon 20:30 is Tuesday's");
+assert.equal(announcedAt("2026-12-01").toISOString(), "2026-12-01T01:00:00.000Z", "EST");
+assert.equal(announcedAt("2026-07-14").toISOString(), "2026-07-14T00:00:00.000Z", "EDT");
+assert.equal(announcedAt("2026-12-07").toISOString(), "2026-12-07T01:00:00.000Z", "Monday's mailing goes out on Sunday");
+assert.equal(rssMailing(`<rss><channel><lastBuildDate>Mon, 30 Nov 2026 07:42:50 +0000</lastBuildDate><pubDate>Mon, 30 Nov 2026 00:00:00 -0500</pubDate>
+  <item><title>x</title><pubDate>Fri, 01 Jan 2027 00:00:00 -0500</pubDate></item></channel></rss>`), "2026-11-30", "the channel's date, not an item's");
+assert.equal(rssMailing("<rss><channel></channel></rss>"), "");
+const now = at("2026-12-01T09:00:00Z"); // Tue 04:00 EST, Tuesday's mailing announced 8 h ago
+const ago = h => new Date(now - h * 3600e3).toISOString();
+assert.equal(discoverStale(null, now), true, "no file");
+assert.equal(discoverStale({ updated: ago(13), mailing: "2026-12-01" }, now), true, "12 hours old");
+assert.equal(discoverStale({ updated: ago(0.5), mailing: "2026-11-30" }, now), false, "behind, but tried half an hour ago");
+assert.equal(discoverStale({ updated: ago(1), mailing: "2026-11-30" }, now), true, "behind and tried an hour ago");
+assert.equal(discoverStale({ updated: ago(1) }, now), true, "an old file without a mailing date counts as behind");
+assert.equal(discoverStale({ updated: ago(2), mailing: "2026-12-01" }, now), false, "has today's mailing");
+assert.equal(discoverStale({ updated: "2026-12-01T17:00:00Z", mailing: "2026-11-30" }, at("2026-12-01T18:00:00Z")), false,
+  "17 hours after the announcement with no new mailing (a holiday): back to the 12-hour rule");
+
+console.log("OK: RSS/Atom parsing, vocabulary, ranking, sketched flag, category names, mailing freshness");

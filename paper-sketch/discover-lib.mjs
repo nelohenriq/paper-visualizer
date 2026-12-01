@@ -92,3 +92,38 @@ export function rank(items, vocab, hf, sketched, n) {
     return { card, score: rel + 0.25 * Math.log2(1 + (h?.upvotes || 0)), i };
   }).sort((x, y) => y.score - x.score || x.i - y.i).slice(0, n).map(x => x.card);
 }
+
+// ---- freshness: arXiv announces a mailing Sunday to Thursday at 20:00 New York time; the mailing is dated the next
+// weekday (Mon–Fri), and that date is the RSS channel's <pubDate>. The RSS feed is rebuilt hours after the announcement
+// (around 02:40 New York time), so the only reliable check is "do we hold the mailing that should be out by now?" ----
+const NY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+const nyParts = t => Object.fromEntries(NY.formatToParts(t).filter(p => p.type !== "literal").map(p => [p.type, +p.value]));
+const ymd = d => d.toISOString().slice(0, 10); // d: a UTC-midnight Date standing for a calendar day
+// the newest mailing's date (YYYY-MM-DD) that arXiv has announced by `now`; holidays are not known, so it can name a day without one
+export function expectedMailing(now = new Date()) {
+  const p = nyParts(now), day = new Date(Date.UTC(p.year, p.month - 1, p.day + (p.hour >= 20 ? 1 : 0)));
+  while ([0, 6].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() - 1);
+  return ymd(day);
+}
+// when the mailing dated `date` was announced: 20:00 New York time the day before
+export function announcedAt(date) {
+  const [y, m, d] = date.split("-").map(Number);
+  for (const off of [4, 5]) { const t = new Date(Date.UTC(y, m - 1, d - 1, 20 + off)); if (nyParts(t).hour === 20) return t; }
+  return new Date(Date.UTC(y, m - 1, d - 1, 25));
+}
+// an RSS feed's mailing date, from the channel <pubDate> ("Mon, 30 Nov 2026 00:00:00 -0500" → "2026-11-30"), or ""
+export function rssMailing(xml) {
+  const t = new Date(clean(tag(String(xml).split("<item")[0], "pubDate")));
+  if (isNaN(t)) return "";
+  const p = nyParts(t);
+  return ymd(new Date(Date.UTC(p.year, p.month - 1, p.day)));
+}
+// should discover.json ({updated, mailing}) be fetched again? Yes when it is missing or 12 hours old (Hugging Face trending
+// moves all day), or when a newer mailing has been announced and the last try was an hour ago or more. That last rule
+// gives up 16 hours after the announcement, so a holiday with no mailing costs a few fetches, not a day of them.
+export function discoverStale(data, now = new Date()) {
+  const age = data?.updated ? now - new Date(data.updated) : Infinity;
+  if (!(age < 12 * 3600e3)) return true;
+  const want = expectedMailing(now);
+  return (data.mailing || "") < want && age >= 3600e3 && now - announcedAt(want) < 16 * 3600e3;
+}

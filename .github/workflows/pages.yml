@@ -5,7 +5,10 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "0 6 * * *" # daily refresh of the Discover page (arXiv mailings go out around 00:00 UTC)
+    # Discover refresh: arXiv announces at 20:00 New York time, but its RSS feeds are rebuilt only around 07:40 UTC;
+    # 09:30 catches the day's mailing, 21:30 brings Hugging Face trending up to date
+    - cron: "30 9 * * *"
+    - cron: "30 21 * * *"
   workflow_dispatch:
 
 permissions:

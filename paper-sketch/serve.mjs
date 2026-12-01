@@ -16,6 +16,7 @@ import { estimateTokens, median } from "./estimate.mjs";
 import * as P from "./providers.mjs";
 import { isCategory } from "./categories.mjs";
 import { translateSketch, freeModel } from "./translate.mjs";
+import { discoverStale } from "./discover-lib.mjs";
 
 const repo = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const siteDir = join(repo, "site"), workDir = join(repo, ".work"), usageLog = join(workDir, "usage.jsonl");
@@ -29,7 +30,8 @@ function rebuild() {
   if (r.status !== 0) throw new Error("site build failed:\n" + r.stderr);
 }
 rebuild();
-// Discover data: no CI refreshes it in local-only use, so refresh when missing or older than 12 hours, then twice a day
+// Discover data: no CI refreshes it in local-only use, so refresh it here: when missing or 12 hours old, and when arXiv has
+// announced a mailing that discover.json does not hold yet (see discoverStale), checked every 10 minutes
 const discoverFile = join(siteDir, "discover.json");
 let discoverRun = null, discoverAgain = false; // one fetch at a time; a change of topics during a fetch runs it once more after
 function refreshDiscover() {
@@ -38,7 +40,7 @@ function refreshDiscover() {
   discoverRun = spawn(node, [join(repo, "paper-sketch/fetch-discover.mjs"), join(repo, "paper-sketches"), discoverFile], { cwd: repo, stdio: "inherit" });
   discoverRun.on("close", () => { discoverRun = null; if (discoverAgain) { discoverAgain = false; refreshDiscover(); } });
 }
-const stale = () => { try { return Date.now() - statSync(discoverFile).mtimeMs > 12 * 3600e3; } catch { return true; } };
+const stale = () => { let d = null; try { d = JSON.parse(readFileSync(discoverFile, "utf8")); } catch {} return discoverStale(d); };
 // the arXiv categories Discover follows (interests.json), changed one at a time from the categories page
 const interestsFile = join(repo, "interests.json");
 const readInterests = () => { try { const c = JSON.parse(readFileSync(interestsFile, "utf8")).categories; return Array.isArray(c) ? c.filter(x => typeof x === "string") : []; } catch { return []; } };
@@ -51,7 +53,7 @@ let discoverTimer = null; // several clicks in a row make one fetch
 const scheduleDiscover = () => { clearTimeout(discoverTimer); discoverTimer = setTimeout(() => { discoverTimer = null; refreshDiscover(); }, 3000); };
 const interestsView = () => ({ categories: readInterests(), refreshing: !!(discoverRun || discoverTimer), updated: (() => { try { return statSync(discoverFile).mtime.toISOString(); } catch { return null; } })() });
 if (args.includes("--refresh") || stale()) refreshDiscover();
-setInterval(() => { if (stale()) refreshDiscover(); }, 3600e3).unref();
+setInterval(() => { if (!discoverRun && !discoverTimer && stale()) refreshDiscover(); }, 600e3).unref();
 
 // ---- models: checked once at startup with a one-line prompt; only the ones that answer are offered ----
 // weight is a plain-language hint: Claude Pro usage limits aren't published per model, so no numbers.
