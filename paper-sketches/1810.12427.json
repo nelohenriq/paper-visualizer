@@ -1,0 +1,152 @@
+{
+  "title": "Parallel Attention Mechanisms in Neural Machine Translation",
+  "authors": ["Julian Richard Medina", "Jugal Kalita"],
+  "venue": "arXiv 1810.12427",
+  "url": "https://arxiv.org/abs/1810.12427",
+  "tldr": "Replacing the Transformer's stack of N encoder layers with several encoder branches that run side by side and are merged gave higher BLEU on IWSLT 2014, and fewer branches cut run-time.",
+  "suggestions": [
+    { "title": "Weighted Transformer Network for Machine Translation", "url": "https://arxiv.org/abs/1711.02132", "year": 2017 },
+    { "title": "Two-Headed Monster and Crossed Co-Attention Networks", "url": "https://arxiv.org/abs/1911.03897", "year": 2019 },
+    { "title": "Multi-Unit Transformers for Neural Machine Translation", "url": "https://arxiv.org/abs/2010.10743", "year": 2020 },
+    { "title": "Effective Approaches to Attention-based Neural Machine Translation", "url": "https://arxiv.org/abs/1508.04025", "year": 2015 }
+  ],
+  "motifs": ["layers", "network", "tokens", "matrix", "bars"],
+  "scoreboard": [
+    { "value": "57.05", "label": "BLEU, EN-DE, IWSLT 2014 (AAPA, 5 branches)", "note": "vs 47.57 for the Transformer (Table II)" },
+    { "value": "63.26", "label": "BLEU, EN-FR, IWSLT 2014 (AAPA, 5 branches)", "note": "vs 56.15 for the Transformer (Table II)" },
+    { "value": "62.69", "label": "BLEU, larger EN-DE test set (AAPA, 5 branches)", "note": "vs 60.95 and 61.00 for the two Transformers (Table III)" },
+    { "value": "6998 s", "label": "Run-time, EN-DE, AAPA with 2 branches", "note": "vs 8052 s for the Transformer on IWSLT 2014, with BLEU 55.94 (Table II)" },
+    { "value": "3 hours", "label": "Training on one NVIDIA GTX 1070", "note": "stated in the introduction as the time for a new state of the art" }
+  ],
+  "bigPicture": [
+    { "label": "Problem", "text": "Even attention-only translation models stack N encoder layers one after another, so training stays sequential and slow." },
+    { "label": "Key idea", "text": "Run several encoder stacks in parallel on the same input and merge what they learn." },
+    { "label": "Method", "text": "Three merge designs: add (APA), concatenate (ACPA), or add and then attend (AAPA)." },
+    { "label": "Result", "text": "AAPA scores 57.05 BLEU against 47.57 for the Transformer on IWSLT 2014 EN-DE." }
+  ],
+  "panels": [
+    {
+      "title": "Starting point: the Transformer",
+      "ref": "§III, Fig. 1",
+      "notes": [
+        "Encoder-decoder built from attention layers, no recurrence or convolution",
+        "Each layer: multi-head attention, then a feed-forward network, with normalization and residual connections around the sub-layers",
+        "Decoder has the same structure plus a mask so it cannot attend to later positions",
+        "Attention maps a query and key-value pairs to a weighted sum of values (scaled dot-product attention)",
+        "Changes are claimed to apply to any encoder-decoder model"
+      ]
+    },
+    {
+      "title": "Two hypotheses",
+      "ref": "§III",
+      "notes": [
+        "Fewer sequential steps in the encoder should cut training time without hurting performance",
+        "Replacing the stacked encoder attention should drop inter-dependencies and possibly wrong assumptions between layers, improving performance",
+        "Related work points to the encoder: Domhan found self-attention matters more there than in the decoder (§II)"
+      ]
+    },
+    {
+      "title": "Parallel encoding branches",
+      "ref": "§III-A, Fig. 2",
+      "flow": [
+        { "label": "Input", "text": "One input embedding goes to every branch." },
+        { "label": "Branches", "text": "Each branch is a full encoder stack (attention, add and normalize, feed-forward, add and normalize, repeated N times), randomly initialized." },
+        { "label": "Merge", "text": "Branch outputs are combined, by one of three designs." },
+        { "label": "Decoder", "text": "The decoder uses the merged result." }
+      ],
+      "notes": [
+        "Replaces the single stack of N encoder blocks on the input side",
+        "Aim: remove sequential steps and speed up learning"
+      ]
+    },
+    {
+      "title": "Three model variants",
+      "ref": "§III-B, Fig. 2",
+      "flow": [
+        { "label": "APA", "text": "Additive: branch outputs are summed." },
+        { "label": "ACPA", "text": "Concatenated: outputs are concatenated, then a feed-forward layer reduces the dimension, then a final encoder branch." },
+        { "label": "AAPA", "text": "Attended additive: one parallel stack is removed and used as a final attention over the summed results." }
+      ],
+      "notes": [
+        "ACPA and AAPA both end with an attention layer before the decoder",
+        "Table II and III rows labelled \"N branches\" are AAPA with N parallel branches"
+      ]
+    },
+    {
+      "title": "Data and training setup",
+      "ref": "§IV, Table I",
+      "notes": [
+        "IWSLT: 197K (EN-DE) and 220K (EN-FR) training pairs; 628 and 622 test pairs (Table I)",
+        "WMT: 4.5M (EN-DE) and 36M (EN-FR) training pairs; about 3000 test pairs; EN-FR WMT not used here",
+        "Sentence pairs of 1 to 60 tokens",
+        "Fixed across models: greedy decoding, KL-divergence loss, Adam, 10 epochs",
+        "One NVIDIA GTX 1070 GPU; models built in OpenNMT (Tables II, III) and Tensor2Tensor (Table IV)",
+        "Metric: BLEU, an n-gram precision score against reference translations"
+      ]
+    },
+    {
+      "title": "What the branches learn",
+      "ref": "§V-A, Fig. 5, Fig. 6",
+      "notes": [
+        "Worry: branches seeing the same input might learn the same focus",
+        "Fig. 5: branches 0, 2 and 4 learn different focuses, from random initialization alone",
+        "Fig. 6: the final attending encoder has light, abstract weights with less obvious patterns",
+        "Why the final branch is so light is left to future research"
+      ]
+    },
+    {
+      "title": "Training curves",
+      "ref": "§V-B, Fig. 3, Fig. 4",
+      "notes": [
+        "Fig. 3: validation loss is consistently lower for the 5-branch model, at the start and at the end (IWSLT EN-DE)",
+        "Fig. 4: validation BLEU is consistently higher and rises linearly, while the Transformer plateaus in later epochs",
+        "The paper notes that lower loss does not always mean a higher metric"
+      ]
+    },
+    {
+      "title": "Fewer branches, less time",
+      "ref": "§V-B, Table II, Table III",
+      "notes": [
+        "The 5-branch model is slightly slower than the Transformer on one GPU (8158 s vs 8052 s, EN-DE, Table II)",
+        "Removing branches cuts run-time steadily while BLEU stays close: 2 branches, 6998 s and 55.94 BLEU",
+        "On the larger set, 2 branches take 116,450.75 s vs 138,032.33 s for the Transformer, with 62.59 vs 61.00 BLEU (Table III)",
+        "ACPA is weakest: 48.67 BLEU on EN-DE with SD 4.47 (Table II), 60.32 on the larger set (Table III)"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "IWSLT 2014 test set: BLEU (mean ± SD over runs, final epoch) and single-GPU run-time",
+    "ref": "Table II",
+    "columns": ["Model", "BLEU EN-DE", "BLEU EN-FR", "Run-time EN-DE (s)", "Run-time EN-FR (s)"],
+    "rows": [
+      ["Transformer (Vaswani et al.)", "47.57 ± 4.97", "56.15 ± 0.42", "8052.19", "9480.70"],
+      ["AAPA, 5 branches", "57.05 ± 0.45", "63.26 ± 0.43", "8158.26", "9596.08"],
+      ["AAPA, 4 branches", "56.22 ± 0.63", "62.68 ± 0.25", "7805.73", "9114.84"],
+      ["AAPA, 3 branches", "56.68 ± 0.47", "62.75 ± 0.35", "7412.81", "8686.92"],
+      ["AAPA, 2 branches", "55.94 ± 0.01", "61.24 ± 0.53", "6998.18", "8228.14"],
+      ["ACPA", "48.67 ± 4.47", "62.31 ± 0.21", "8186.77", "9710.70"]
+    ],
+    "highlight": 1
+  },
+  "limitations": [
+    "BLEU depends on the toolkit: in Tensor2Tensor on WMT 2016 EN-DE the models are only comparable to the Transformer (23.90 and 23.794 cased vs 24.20, Table IV)",
+    "Gains over the Transformer are on IWSLT 2014; on WMT the paper itself calls the results \"comparable\"",
+    "The 5-branch model trains slightly slower than the Transformer on one GPU; the speed-up comes only from removing branches",
+    "The Transformer's EN-DE result has a large spread (± 4.97), which makes the gap of about ten BLEU hard to read (not stated in the paper)",
+    "Only the encoder is changed; one GPU, one training length of 10 epochs, greedy decoding (not stated in the paper as limits)",
+    "The abstract says the model reduces training time, but Table II shows the 5-branch model slower than the Transformer (not stated in the paper)",
+    "The text says the IWSLT test set has 1,250 sentences, while Table I lists 628 and 622 pairs; it also says IWSLT 2016 for training and 2014 for testing (not stated in the paper)",
+    "The paper's own sentence on the final branch's light attention weights is left unexplained, and is marked as future work"
+  ],
+  "glossary": [
+    { "term": "Encoder-decoder", "def": "A model with an encoder that turns the input text into an internal representation and a decoder that generates the output from it." },
+    { "term": "Attention", "def": "A way for the model to focus on the parts of the input (and output) that matter for each step of translation." },
+    { "term": "Transformer", "def": "A translation model built only from attention and feed-forward layers, with no recurrence or convolution." },
+    { "term": "Multi-head attention", "def": "Several attention layers used side by side in one layer." },
+    { "term": "Parallel encoding branch", "def": "One of several complete encoder stacks that read the same input at the same time instead of one after another." },
+    { "term": "Residual (skip) connection", "def": "A shortcut that adds a sub-layer's input to its output." },
+    { "term": "BLEU", "def": "A score that compares a translation with reference translations using n-gram precision; higher is better." },
+    { "term": "IWSLT", "def": "A spoken-language translation benchmark, used here with about 200K training sentence pairs." },
+    { "term": "WMT", "def": "A larger news translation benchmark with 4.5M EN-DE training pairs here." }
+  ]
+}

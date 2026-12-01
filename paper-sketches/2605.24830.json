@@ -1,0 +1,170 @@
+{
+  "title": "Macaron-A2UI: A Model for Generative UI in Personal Agents",
+  "authors": ["Fancy Kong", "Congjie Zheng", "Murphy Zhuang", "Rio Yang", "Sueky Zhang", "Hao Fu", "Gene Jin", "Song Cao", "Kaijie Chen", "Andrew Chen", "Pony Ma"],
+  "venue": "arXiv 2605.24830 · Mind Lab",
+  "url": "https://arxiv.org/abs/2605.24830",
+  "tldr": "Fine-tuning an open model with LoRA (SFT, then RL) on a purpose-built corpus teaches it to answer with text plus renderable UI widgets, without long schema prompts, and it matches or beats frontier models that are given the full schema.",
+  "categories": ["cs.HC"],
+  "suggestions": [
+    { "title": "Generative Interfaces for Language Models", "url": "https://arxiv.org/abs/2508.19227", "year": 2025 },
+    { "title": "AlignUI: A Method for Designing LLM-Generated UIs Aligned with User Preferences", "url": "https://arxiv.org/abs/2601.17614", "year": 2026 },
+    { "title": "InfoPO: Information-Driven Policy Optimization for User-Centric Agents", "url": "https://arxiv.org/abs/2603.00656", "year": 2026 }
+  ],
+  "motifs": ["layers", "tokens", "network", "cycle", "chart"],
+  "scoreboard": [
+    { "value": "75.6", "label": "overall on A2UI-Bench, best model (Venti), no schema in prompt", "note": "above GPT-5.4 given the full schema, 74.1 (§6.2)" },
+    { "value": "14,245", "label": "assistant-turn training samples in the A2UI corpus", "note": "from 4,306 dialogues; 71.7% contain a UI (Table 1)" },
+    { "value": "99.2%", "label": "of generated UI-turns renderable after validation and retries", "note": "91.3% pass first try, retries recover 7.6% (§4.3)" },
+    { "value": "300", "label": "tasks in A2UI-Bench", "note": "atomic, depth and width tasks (§5.1)" },
+    { "value": "19.8 → 37.2 → 58.8", "label": "Qwen-30B overall: base → SFT → SFT+RL", "note": "Qwen-235B: 21.6 → 63.6 → 74.2 (§6.2)" },
+    { "value": "23.9", "label": "GPT-5.4 overall without schema hints", "note": "with the full schema it reaches 74.1 (§6.2)" }
+  ],
+  "bigPicture": [
+    { "label": "Problem", "text": "Plain-text chat is a bottleneck for forms, choices and confirmations in personal agents." },
+    { "label": "Key idea", "text": "Have the model emit text plus declarative A2UI messages that a trusted client renders." },
+    { "label": "Data", "text": "Convert four dialogue datasets into 14,245 UI-grounded samples and build A2UI-Bench." },
+    { "label": "Training", "text": "LoRA SFT teaches the format, then GRPO with a judge-based reward improves quality." },
+    { "label": "Result", "text": "The best model scores 75.6 without schema hints, above the strongest full-schema frontier baseline." }
+  ],
+  "panels": [
+    {
+      "title": "Problem and A2UI protocol",
+      "ref": "§3, §A.1",
+      "flow": [
+        { "label": "Input", "text": "System instruction, dialogue history, current user message" },
+        { "label": "Model", "text": "One response: natural language plus A2UI messages when appropriate" },
+        { "label": "Client", "text": "Renders the messages with a trusted component catalog" }
+      ],
+      "notes": [
+        "Declarative protocol instead of HTML/JS code: safer, more portable, easier to validate",
+        "A2UI v0.8 has four message types: surfaceUpdate, dataModelUpdate, beginRendering, deleteSurface",
+        "Three challenges: protocol validity, interaction construction, user-facing quality",
+        "Renderer is a Flutter Web app; the Macaron catalog has 23 component types (Table 3)"
+      ]
+    },
+    {
+      "title": "Corpus construction",
+      "ref": "§4.1–4.2, Fig. 2, Table 1",
+      "flow": [
+        { "label": "Normalize", "text": "Merge consecutive same-speaker turns; map to a shared interaction representation" },
+        { "label": "Task-oriented", "text": "MultiWOZ and SGD: rule-driven state machine, LLM only polishes text" },
+        { "label": "Open-domain", "text": "ESConv and AnnoMI: Editor pass plans which turns get UI, Author pass writes components" },
+        { "label": "Fix and augment", "text": "Rule-based repairs, then targeted augmentation of rare components" }
+      ],
+      "notes": [
+        "4,306 base dialogues give 14,245 samples: 10,080 original and 4,165 augmented (29.2%)",
+        "UI ratio: MultiWOZ 80.4%, SGD 79.1%, ESConv 55.0%, AnnoMI 50.0%",
+        "Counseling data is kept closer to balanced because pure text suits empathy and reflection",
+        "Of 4,035 text-only turns, 3,277 (81.2%) come straight from source dialogues",
+        "About 189k component instances; Label, Column, Row and Card dominate (Fig. 3)"
+      ]
+    },
+    {
+      "title": "Validation and repair",
+      "ref": "§4.3",
+      "flow": [
+        { "label": "Format", "text": "Parses as valid JSON" },
+        { "label": "Structure", "text": "Required fields, component types, enums" },
+        { "label": "Data binding", "text": "Field/value compatibility, complete bindings" },
+        { "label": "Semantic", "text": "UI matches intended interaction" }
+      ],
+      "notes": [
+        "Failed samples are retried with short error feedback, up to three attempts",
+        "91.3% of UI-turns pass first try; retry recovers 7.6% more",
+        "Final renderability 99.2%; 85 samples still fail after three attempts"
+      ]
+    },
+    {
+      "title": "A2UI-Bench",
+      "ref": "§5.1–5.2, §A.2",
+      "notes": [
+        "300 tasks, balanced over the four source datasets and three task formats",
+        "Atomic: single turn, single intent. Depth: multi-turn, rolled forward on the model's own output. Width: one request with several sub-goals",
+        "Includes no_ui_chat negatives: models should skip UI when text is better",
+        "L1 protocol (5 automated checks): invalid output gets 0; structurally invalid keeps only the parse credit",
+        "L2 task construction (5 LLM-judged): trigger, component-intent, text-UI grounding, data model, action completeness",
+        "L3 user experience (3 LLM-judged): value over text, naturalness, cognitive load",
+        "V1–V3 judge a rendered screenshot: visual integrity, task alignment, action clarity; seven render-check rules gate it"
+      ]
+    },
+    {
+      "title": "Two-stage training",
+      "ref": "§6.1, Table 4",
+      "flow": [
+        { "label": "SFT", "text": "Learn the output format {text_response, a2ui} with next-token loss on the final assistant turn" },
+        { "label": "Sample", "text": "Draw G = 8 responses per prompt" },
+        { "label": "Score", "text": "Hard gates, then weighted L1/L2/L3 judged by gpt-5.1" },
+        { "label": "GRPO", "text": "Update toward responses above their group mean" }
+      ],
+      "notes": [
+        "Both stages use LoRA, rank 16, batch size 32",
+        "SFT: learning rate 1e-4, 1 epoch, max length 4096",
+        "GRPO: learning rate 3e-5, 50 steps, temperature 1.0, max 2200 generated tokens",
+        "Reward weights: L1 0.2, L2 0.4, L3 0.4; malformed or unrenderable output gets 0",
+        "Backbones: Qwen3-30B-A3B, Qwen3-235B-A22B and GLM-5.1 (Venti)"
+      ],
+      "equations": [
+        "\\mathcal{L}_{\\mathrm{SFT}}=-\\sum_{t=1}^{T}\\log p_{\\theta}(y_{t}\\mid x,y_{<t})",
+        "A_{i,j}=R_{i,j}-\\frac{1}{G}\\sum_{k=1}^{G}R_{i,k}",
+        "R=\\mathbf{1}[\\mathrm{pass}]\\cdot\\left(\\lambda_{1}S_{\\mathrm{L1}}+\\lambda_{2}S_{\\mathrm{L2}}+\\lambda_{3}S_{\\mathrm{L3}}\\right)"
+      ]
+    },
+    {
+      "title": "Main results",
+      "ref": "§6.2, Fig. 4, Table 2",
+      "notes": [
+        "Without schema, frontier models are weak: GPT-4o mini 25.5, DeepSeek-V3.1 21.9, GPT-5.4 23.9",
+        "With the full schema: DeepSeek-V3.1 63.8, Gemini-3.1 Pro 71.0, GPT-5.4 74.1",
+        "Qwen-30B: 19.8 base, 37.2 after SFT, 58.8 after RL; L1 goes 0.90 → 2.25 → 4.11",
+        "Qwen-235B (Grande): 21.6 base, 63.6 after SFT, 74.2 after RL; Venti (GLM-5.1): 75.6",
+        "Scores on the four datasets stay in a narrow range (3.82–3.84, Fig. 5)",
+        "Depth tasks are the weak spot: 235B scores 3.14 vs GPT-5.4's 3.34"
+      ]
+    },
+    {
+      "title": "RL training dynamics",
+      "ref": "§6.2, Fig. 6",
+      "notes": [
+        "L1 reward rises first and fastest, since structural errors give a clean signal",
+        "L2 and L3 improve more slowly",
+        "235B: L2 and L3 rise steadily through training",
+        "30B: L2 improves, but L3 stays flat and is the hardest to optimize"
+      ]
+    }
+  ],
+  "results": {
+    "caption": "Table 2: A2UI-Bench scores on a 1–5 scale. Frontier models get the full schema; Macaron models get none.",
+    "ref": "Table 2",
+    "columns": ["Model", "Prompt", "L1", "L2", "L3", "V1", "V2", "V3", "Avg."],
+    "rows": [
+      ["GPT-5.4", "w/ schema", "4.02", "3.59", "3.27", "3.46", "3.73", "3.17", "3.54"],
+      ["Gemini-3.1-Pro", "w/ schema", "4.25", "3.20", "2.96", "3.53", "3.55", "3.04", "3.42"],
+      ["Qwen3-235B-A22B-Instruct", "w/ schema", "4.00", "2.87", "2.76", "3.32", "3.32", "2.95", "3.20"],
+      ["DeepSeek-V3.1", "w/ schema", "4.19", "2.54", "2.47", "3.27", "3.35", "2.95", "3.13"],
+      ["Macaron-A2UI-Grande", "w/o schema", "4.67", "3.22", "2.91", "3.95", "3.74", "3.47", "3.66"],
+      ["Macaron-A2UI-Venti", "w/o schema", "4.47", "3.36", "3.28", "3.95", "3.76", "3.52", "3.72"]
+    ],
+    "highlight": 5
+  },
+  "limitations": [
+    "The A2UI protocol is still evolving and is at v0.8 (stated in the paper)",
+    "Model capability is a bottleneck, especially for complex multi-turn interaction and user experience (stated in the paper)",
+    "Latency can be an issue when the model must generate, validate and render UI in real time (stated in the paper)",
+    "Numbers are inconsistent across places: the abstract and §6.2 give 75.6 for the best model, while Table 2 gives Venti 3.72 on a 1–5 scale and §6.2 gives Macaron-A2UI-235B 3.83 vs GPT-5.4 3.75 (not stated in the paper)",
+    "The conclusion credits the best 235B model, while §6.2 says Venti (GLM-5.1) is best; the abstract mentions a 754B model that the text never describes (not stated in the paper)",
+    "The margin over GPT-5.4 with schema is small: 75.6 vs 74.1, with no variance or significance reported (not stated in the paper)",
+    "Rewards and most scores come from LLM/VLM judges (GPT-5.1 for rewards); no human user study of the generated UIs is reported (not stated in the paper)",
+    "The training corpus comes from four existing dialogue datasets only (not stated in the paper)"
+  ],
+  "glossary": [
+    { "term": "Generative UI", "def": "An agent builds interface elements (choices, forms, sliders) on the fly in a conversation, instead of replying only with text." },
+    { "term": "A2UI", "def": "A declarative protocol where the model emits structured JSON messages and the client renders them with a trusted component catalog." },
+    { "term": "UI-turn", "def": "A training sample whose assistant response contains a non-empty A2UI message; a text-only turn has none." },
+    { "term": "Schema-light / w/o schema", "def": "The prompt gives only brief protocol instructions, not the full A2UI schema, so the model must have learned the format." },
+    { "term": "LoRA", "def": "Parameter-efficient tuning that trains small low-rank adapter matrices instead of all weights." },
+    { "term": "GRPO", "def": "Group Relative Policy Optimization: sample several responses per prompt and push toward those scoring above the group average." },
+    { "term": "Atomic / depth / width tasks", "def": "Benchmark task types: single-turn single-intent, multi-turn consistency, and single-turn multi-goal requests." },
+    { "term": "L1 / L2 / L3", "def": "Language-side scores for protocol correctness, task construction quality, and user experience." },
+    { "term": "Render check", "def": "A deterministic gate with seven rules that catches render-critical defects before a screenshot is judged." }
+  ]
+}
