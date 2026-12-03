@@ -5,7 +5,7 @@
   "description": "Visual explainer sketches and interactive knowledge base for research papers",
   "type": "module",
   "scripts": {
-    "test": "node tests/test-site.mjs && node tests/test-discover.mjs && node tests/test-categories.mjs && node tests/test-translate.mjs && node tests/test-providers.mjs && node tests/test-resolve.mjs && node tests/test-estimate.mjs && node tests/test-preview.mjs",
+    "test": "node tests/test-site.mjs && node tests/test-discover.mjs && node tests/test-categories.mjs && node tests/test-translate.mjs && node tests/test-providers.mjs && node tests/test-resolve.mjs && node tests/test-estimate.mjs && node tests/test-preview.mjs && node tests/test-serve.mjs",
     "serve": "node paper-sketch/serve.mjs",
     "build": "node paper-sketch/build-site.mjs paper-sketches site",
     "discover": "node paper-sketch/fetch-discover.mjs paper-sketches site/discover.json"
