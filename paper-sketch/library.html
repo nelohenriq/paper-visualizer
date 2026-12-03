@@ -540,12 +540,19 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       case "queued": return "waiting to download";
       case "preparing": return [`${j.phase || "preparing"}… `, since(j.started)];
       case "ready": return confirmBox(j);
-      case "starting": return `waiting for ${who}`;
-      case "writing": return [`${who} is sketching it: `, since(j.writeStarted || j.started)];
+      case "starting": return [`waiting for ${who} `, stopBtn(j, "Cancel")];
+      case "writing": return [`${who} is sketching it: `, since(j.writeStarted || j.started), " ", stopBtn(j, "Stop")];
       case "done": return [`done: took ${mins(j.writeStarted || j.started, j.finished)} with ${label} · used ${kTok(j.usage?.total || 0)} tokens (${kTok(j.usage?.output || 0)} written, ${j.usage?.turns || 0} turns) · `, open];
       case "cancelled": return "cancelled";
       default: return [j.error || "failed", retryBox(j), j.tail ? h("pre", {}, j.tail) : null];
     }
+  }
+  // stops a run; the parsed paper is kept, so sketching it again skips the download and parse
+  function stopBtn(j, label) {
+    const b = h("button", { type: "button" }, label);
+    b.addEventListener("click", async () => { b.disabled = true; const r = await api("cancel", { id: j.id });
+      if (r.status >= 400) b.title = r.error || "Couldn't cancel."; poll(); });
+    return b;
   }
   // a run that failed after parsing can go again with any model; after a Claude usage limit, a provider comes first
   function retryBox(j) {
@@ -625,7 +632,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
       const ul = box.querySelector("ul");
       ul.querySelectorAll("li[data-key]").forEach(li => { if (!shown.some(j => j.key === li.dataset.key)) li.remove(); });
       shown.slice().reverse().forEach(j => {
-        const key = j.key, sig = ["ready", "failed"].includes(j.status) ? j.status + ":" + (j.finished || "") + ":" + models.filter(m => m.ok).length : "";
+        const key = j.key, sig = ["ready", "failed", "starting", "writing"].includes(j.status) ? j.status + ":" + (j.finished || "") + ":" + models.filter(m => m.ok).length : "";
         let li = ul.querySelector(`li[data-key="${CSS.escape(key)}"]`);
         if (!li) { li = h("li", { "data-key": key }, h("b", {}, ""), " ", h("span", { class: "line" }), h("div", { class: "wait" })); ul.prepend(li); }
         li.className = "job " + j.status;

@@ -3,6 +3,8 @@
 //   --refresh  fetch fresh Discover data before serving (about a minute)
 // Jobs: queued → preparing (download + parse, no Claude) → ready (shows an estimate, waits for Start)
 //       → starting → writing (Claude Code) → done | failed | cancelled
+// A writing run can be cancelled and is stopped after WRITE_TIMEOUT (PS_WRITE_TIMEOUT_MIN, default 30 minutes).
+// The queue is kept in .work/jobs.json, so restarting this server keeps it (see jobstore.mjs).
 // Only for local use: listens on 127.0.0.1, and job requests must come from this page (see allowed()).
 import { createServer } from "node:http";
 import { readFile, stat, writeFile, mkdir, appendFile, rm } from "node:fs/promises";
@@ -17,13 +19,16 @@ import * as P from "./providers.mjs";
 import { isCategory } from "./categories.mjs";
 import { translateSketch, freeModel } from "./translate.mjs";
 import { discoverStale } from "./discover-lib.mjs";
+import { restoreJobs, readJobs, writeJobs } from "./jobstore.mjs";
 
 const repo = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const siteDir = join(repo, "site"), workDir = join(repo, ".work"), usageLog = join(workDir, "usage.jsonl");
+const siteDir = join(repo, "site"), workDir = process.env.PS_WORK_DIR ? resolve(process.env.PS_WORK_DIR) : join(repo, ".work"), usageLog = join(workDir, "usage.jsonl");
 const args = process.argv.slice(2);
 const port = Number(args.find(a => /^\d+$/.test(a)) || 8000);
 const node = process.execPath;
 const CLAUDE = process.env.PS_CLAUDE_BIN || "claude"; // tests swap in a stand-in
+// how long Claude may spend writing one sketch; a stuck or looping run is stopped instead of using usage for ever
+const WRITE_TIMEOUT = Math.round((Number(process.env.PS_WRITE_TIMEOUT_MIN) || 30) * 60e3);
 
 function rebuild() {
   const r = spawnSync(node, [join(repo, "paper-sketch/build-site.mjs"), join(repo, "paper-sketches"), siteDir], { cwd: repo, encoding: "utf8" });
@@ -52,8 +57,8 @@ function writeInterests(list) {
 let discoverTimer = null; // several clicks in a row make one fetch
 const scheduleDiscover = () => { clearTimeout(discoverTimer); discoverTimer = setTimeout(() => { discoverTimer = null; refreshDiscover(); }, 3000); };
 const interestsView = () => ({ categories: readInterests(), refreshing: !!(discoverRun || discoverTimer), updated: (() => { try { return statSync(discoverFile).mtime.toISOString(); } catch { return null; } })() });
-if (args.includes("--refresh") || stale()) refreshDiscover();
-setInterval(() => { if (!discoverRun && !discoverTimer && stale()) refreshDiscover(); }, 600e3).unref();
+if (!process.env.PS_NO_DISCOVER && (args.includes("--refresh") || stale())) refreshDiscover(); // PS_NO_DISCOVER: tests stay offline
+setInterval(() => { if (!process.env.PS_NO_DISCOVER && !discoverRun && !discoverTimer && stale()) refreshDiscover(); }, 600e3).unref();
 
 // ---- models: checked once at startup with a one-line prompt; only the ones that answer are offered ----
 // weight is a plain-language hint: Claude Pro usage limits aren't published per model, so no numbers.
@@ -64,12 +69,15 @@ const MODELS = [
   { id: "claude-fable-5-2", label: "Fable 5.2", weight: "heaviest; rarely needed for a sketch" }
 ].map(m => ({ ...m, ok: null }));
 // onData gets stdout and stderr; onOut, when given, gets stdout instead
-// opts.env replaces the environment (another provider); opts.timeout kills the run after that many ms
+// opts.env replaces the environment (another provider); opts.timeout kills the run after that many ms;
+// opts.onChild gets the process, so a run can be cancelled
+const stop = child => { child.kill(); setTimeout(() => { if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL"); }, 5000).unref(); };
 const run = (cmd, argv, onData, onOut, opts = {}) => new Promise(done => {
   // stdin closed: Claude Code otherwise waits 3 s for piped input on every run
   const child = spawn(cmd, argv, { cwd: repo, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], ...(opts.env ? { env: opts.env } : {}) });
   let out = "", timedOut = false;
-  const timer = opts.timeout ? setTimeout(() => { timedOut = true; child.kill(); }, opts.timeout) : null;
+  opts.onChild?.(child);
+  const timer = opts.timeout ? setTimeout(() => { timedOut = true; stop(child); }, opts.timeout) : null;
   child.stdout?.on("data", d => { out += d; (onOut || onData)?.(d); }); child.stderr?.on("data", d => onData?.(d));
   child.on("error", e => { clearTimeout(timer); done({ code: -1, out, error: e }); });
   child.on("close", code => { clearTimeout(timer); done({ code, out, timedOut }); });
@@ -127,7 +135,8 @@ function estimate(paperTokens) {
 
 // ---- jobs ----
 const LIMIT = /usage limit|limit reached|rate limit|out of (extra )?usage|resets? (at|in) /i;
-const jobs = []; let seq = 0; // {key, id, arxiv | s2 | pdf, source, title, status, phase, queued, started, finished, paperTokens, estimates, model, usage, log, error}
+const jobs = []; let seq = 0; const children = new Map(); // children: a writing job → its Claude process // {key, id, arxiv | s2 | pdf, source, title, status, phase, queued, started, finished, paperTokens, estimates, model, usage, log, error}
+const active = j => !["done", "failed", "cancelled"].includes(j.status);
 const name = id => id.replace("/", "_");
 const fileFor = id => join(repo, "paper-sketches", name(id) + ".json");
 const python = join(repo, "paper-sketch", ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
@@ -208,13 +217,20 @@ async function write(job) {
     }
   };
   const r = await run(CLAUDE, ["-p", claudePrompt(job, `.work/${name(job.id)}/paper.md`), "--model", prov ? prov.model : job.model, ...CLAUDE_FLAGS], keep(job),
-    d => { buf += d; const lines = buf.split("\n"); buf = lines.pop(); lines.forEach(onEvent); }, prov ? { env: P.envFor(prov) } : {});
+    d => { buf += d; const lines = buf.split("\n"); buf = lines.pop(); lines.forEach(onEvent); },
+    { ...(prov ? { env: P.envFor(prov) } : {}), timeout: WRITE_TIMEOUT, onChild: c => children.set(job, c) });
+  children.delete(job);
   onEvent(buf);
   job.seconds = Math.round((Date.now() - new Date(job.writeStarted)) / 1000);
   const u = res.usage || {};
   job.usage = { input: u.input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0,
     output: u.output_tokens || 0, turns: res.num_turns || 0 };
   job.usage.total = job.usage.input + job.usage.cacheRead + job.usage.cacheWrite + job.usage.output;
+  if (job.cancelRequested || r.timedOut) { // a half-written sketch would break the library build and block a new try
+    await rm(fileFor(job.id), { force: true });
+    if (job.cancelRequested) throw Object.assign(new Error("Cancelled while writing."), { cancelled: true });
+    throw new Error(`${who} was stopped after ${Math.round(WRITE_TIMEOUT / 60e3)} minutes without finishing the sketch (the parsed paper is kept: try again below, or with another model).`);
+  }
   const text = `${res.result || ""}\n${job.log}`;
   if (r.code !== 0 || res.is_error) {
     job.limit = LIMIT.test(text);
@@ -230,17 +246,34 @@ async function write(job) {
   rebuild();
 }
 
+// ---- the queue on disk (see jobstore.mjs) ----
+const jobsFile = join(workDir, "jobs.json");
+function persist() { try { writeJobs(jobsFile, jobs, seq); } catch (e) { console.error("couldn't save the queue:", e.message); } }
+{
+  const back = restoreJobs(readJobs(jobsFile));
+  for (const j of back.jobs) {
+    // a paper that was waiting for Start, or about to start, is asked about again: models are checked after a restart,
+    // and a parse that is gone has to be redone
+    if (["ready", "starting"].includes(j.status)) Object.assign(j, existsSync(join(workDir, name(j.id), "paper.md")) ? { status: "ready" } : { status: "queued", log: "" });
+    if (active(j) && existsSync(fileFor(j.id))) Object.assign(j, { status: "cancelled", finished: new Date().toISOString() }); // sketched meanwhile
+    jobs.push(j);
+  }
+  seq = back.seq;
+  if (jobs.length) console.log(`restored ${jobs.length} job${jobs.length > 1 ? "s" : ""} from .work/jobs.json` + (back.interrupted.length ? ` (${back.interrupted.length} interrupted while writing)` : ""));
+}
 let preparing = false, writing = false;
 async function pump() {
   if (!preparing) { const job = jobs.find(j => j.status === "queued"); if (job) {
     preparing = true; Object.assign(job, { status: "preparing", started: new Date().toISOString(), log: "" });
+    persist();
     try { await prepare(job); job.status = "ready"; job.phase = ""; } catch (e) { job.status = "failed"; job.error = e.message; }
-    preparing = false; pump();
+    preparing = false; persist(); pump();
   } }
   if (!writing) { const job = jobs.find(j => j.status === "starting"); if (job) {
     writing = true; job.status = "writing"; job.writeStarted = new Date().toISOString();
-    try { await write(job); job.status = "done"; } catch (e) { job.status = "failed"; job.error = e.message; }
-    job.finished = new Date().toISOString(); job.phase = ""; writing = false; pump();
+    persist();
+    try { await write(job); job.status = "done"; } catch (e) { if (e.cancelled) job.status = "cancelled"; else { job.status = "failed"; job.error = e.message; } }
+    job.finished = new Date().toISOString(); job.phase = ""; writing = false; persist(); pump();
   } }
 }
 
@@ -303,7 +336,6 @@ const allowed = req => req.headers["x-paper-sketch"] === "1"
 const TYPES = { ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
 const send = (res, code, body, type = "application/json; charset=utf-8") => { res.writeHead(code, { "content-type": type, "cache-control": "no-store" }); res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
 const readBody = async req => { let b = ""; for await (const c of req) { b += c; if (b.length > 1000) break; } try { return JSON.parse(b); } catch { return {}; } };
-const active = j => !["done", "failed", "cancelled"].includes(j.status);
 const MAX_UPLOAD = 100e6;
 
 createServer(async (req, res) => {
@@ -339,6 +371,7 @@ createServer(async (req, res) => {
         await mkdir(join(workDir, id), { recursive: true });
         await writeFile(join(workDir, id, "paper.pdf"), bytes);
         jobs.push({ id, upload: true, source: filename, title: filename.replace(/\.pdf$/i, ""), key: String(++seq), status: "queued", queued: new Date().toISOString(), log: "" });
+        persist();
       }
       pump(); return send(res, 202, { id });
     }
@@ -356,7 +389,7 @@ createServer(async (req, res) => {
       if (c.error) return send(res, 400, { error: c.error });
       if (existsSync(fileFor(c.id))) return send(res, 409, { error: "Already sketched.", id: c.id });
       if (!jobs.some(j => j.id === c.id && active(j))) jobs.push({ ...c, key: String(++seq), status: "queued", queued: new Date().toISOString(), log: "" });
-      pump(); return send(res, 202, { id: c.id });
+      persist(); pump(); return send(res, 202, { id: c.id });
     }
     if (url.pathname.startsWith("/api/providers/")) return providerApi(url.pathname.slice(15), body, res);
     if (url.pathname === "/api/translate") { // {id, provider}: translate one sketch in the background; GET /api/translate?id= follows it
@@ -375,17 +408,22 @@ createServer(async (req, res) => {
       if (!failed || job) return send(res, 409, { error: "That paper isn't waiting for a retry." });
       if (existsSync(fileFor(id))) return send(res, 409, { error: "Already sketched.", id });
       if (!model) return send(res, 400, { error: "That model isn't available." });
-      Object.assign(failed, { status: "starting", model: model.id, error: "", limit: false, log: "", steps: [], finished: null }); pump(); return send(res, 202, { id });
+      Object.assign(failed, { status: "starting", model: model.id, error: "", limit: false, log: "", steps: [], finished: null, cancelRequested: false }); persist(); pump(); return send(res, 202, { id });
     }
     if (url.pathname === "/api/start") {
       const model = allModels().find(m => m.id === body.model && m.ok);
       if (!job || job.status !== "ready") return send(res, 409, { error: "This paper isn't waiting to start." });
       if (!model) return send(res, 400, { error: "That model isn't available." });
-      Object.assign(job, { status: "starting", model: model.id }); pump(); return send(res, 202, { id });
+      Object.assign(job, { status: "starting", model: model.id }); persist(); pump(); return send(res, 202, { id });
     }
     if (url.pathname === "/api/cancel") {
-      if (!job || !["queued", "ready"].includes(job.status)) return send(res, 409, { error: "Only waiting jobs can be cancelled." });
-      job.status = "cancelled"; job.finished = new Date().toISOString(); return send(res, 200, { id });
+      if (!job || !["queued", "ready", "starting", "writing"].includes(job.status)) return send(res, 409, { error: "This paper can't be cancelled right now." });
+      if (job.status === "writing") { // the run's process is stopped; write() then deletes any half-written sketch and pump() marks the job cancelled
+        const child = children.get(job);
+        if (!child) return send(res, 409, { error: "The sketch is already being added to the library." });
+        job.cancelRequested = true; stop(child); return send(res, 202, { id });
+      }
+      job.status = "cancelled"; job.finished = new Date().toISOString(); persist(); return send(res, 200, { id });
     }
   }
   // static files from site/
@@ -396,4 +434,7 @@ createServer(async (req, res) => {
     const target = (await stat(file)).isDirectory() ? join(file, "index.html") : file;
     send(res, 200, await readFile(target), TYPES[extname(target)] || "application/octet-stream");
   } catch { send(res, 404, "not found", "text/plain"); }
-}).listen(port, "127.0.0.1", () => console.log(`library at http://localhost:${port}  (Ctrl+C to stop)`));
+}).listen(port, "127.0.0.1", () => { console.log(`library at http://localhost:${port}  (Ctrl+C to stop)`); pump(); });
+
+// Ctrl+C or a stop signal: Claude's process goes with the server (it can't be resumed anyway), and the queue is saved
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { persist(); for (const c of children.values()) c.kill(); process.exit(0); });
