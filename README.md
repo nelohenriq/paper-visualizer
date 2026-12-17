@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Node 22+](https://img.shields.io/badge/node-22%2B-brightgreen.svg)
 ![Local-first](https://img.shields.io/badge/local--first-yes-orange.svg)
-![Local models: coming in P1](https://img.shields.io/badge/local%20models%20(Ollama%2FLM%20Studio)-coming%20soon-lightgrey.svg)
+![Local models: Ollama / LM Studio](https://img.shields.io/badge/local%20models-Ollama%20%2F%20LM%20Studio-blueviolet.svg)
 
 Paste an arXiv link and get a scoreboard of the headline numbers, the
 big-picture flow, one drawn frame per method component, the results table,
@@ -28,12 +28,26 @@ no account. *(Live once the repository is public and GitHub Pages is enabled.)*
      "Sketch it" and the finished sketch opening (15–30s, docs/images/hero.gif).
      Do not use mockups — real captures only. -->
 
-**Install (today, honest version):** you need Node.js 22+, Python 3.12 for the
-local Docling parser, and either Claude Code signed in or your own provider
-key (OpenRouter / OpenCode Zen / any Anthropic Messages endpoint). Clone,
-create the parser venv, copy `paper-sketch/` into `~/.claude/skills/`, run
-`npm run serve`. Full steps below. A one-command installer and local-model
-detection (Ollama / LM Studio) are planned next.
+**Install — one command:**
+
+```bash
+npx paper-visualizer
+```
+
+That checks Node 22+, prepares the Docling parser (via [uv](https://docs.astral.sh/uv/)
+when available, so no system Python 3.12 is needed), installs the skill into
+`~/.claude/skills/`, starts the library and opens a guided first-run setup at
+`http://localhost:8000/setup`. Setup detects Claude Code and local models
+(**Ollama / LM Studio** — 100% local, free sketching when a model passes the
+tool-use test, with an honest warning when one is too weak), or takes a provider
+key (OpenRouter / OpenCode Zen / any Anthropic Messages endpoint). A demo sketch
+is included so you see the result before spending anything.
+
+**Docker instead:** `docker compose up --build` (or
+`docker build -t paper-visualizer . && docker run -p 8000:8000 paper-visualizer`),
+then open `http://localhost:8000/setup`.
+
+Manual install still works — full steps below.
 
 ---
 

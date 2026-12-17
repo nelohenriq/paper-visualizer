@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper Visualizer — first-run setup</title>
+<style>
+  body{font-family:Georgia,serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.55;color:#1d1d1b;background:#fdfcf8}
+  h1{font-size:1.9rem} .card{border:2px solid #1d1d1b;border-radius:10px;padding:1rem 1.2rem;margin:1rem 0;background:#fff;box-shadow:3px 3px 0 #1d1d1b}
+  .ok{color:#137333}.warn{color:#b06000}.bad{color:#a50e0e} button{font:inherit;padding:.45rem 1rem;border:2px solid #1d1d1b;border-radius:8px;background:#ffe58a;cursor:pointer}
+  select{font:inherit;padding:.4rem;max-width:100%} small{color:#555} a{color:#0b57d0}
+</style></head><body>
+<h1>📐 Paper Visualizer — first run</h1>
+<p>Pick how sketches get written. Everything runs on this machine; keys, if any, stay in a local git-ignored file.</p>
+<div id="app">Checking what is available on this machine…</div>
+<p><a href="/">Skip setup and open the library →</a> · <a href="/papers/1706.03762.html">See a ready-made demo sketch (Attention Is All You Need)</a></p>
+<script>
+const api = (path, body) => fetch(path, body ? {method:"POST", headers:{"content-type":"application/json","x-paper-sketch":"1"}, body:JSON.stringify(body)} : {})
+  .then(r => r.json());
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function render() {
+  const s = await api("/api/setup");
+  let h = "";
+  h += `<div class="card"><h2>1 · Claude Code</h2>` + (s.claude.found
+    ? `<p class="ok">✓ Found on this machine${s.claude.modelsOk ? " and answering" : ""}. Sketching uses your Claude plan.</p>`
+    : `<p class="warn">Not found. Install it from <a href="https://claude.com/claude-code">claude.com/claude-code</a> and sign in — or use a local model / provider key below. Note: local models still need the Claude Code CLI installed as the tool driver, just no subscription.</p>`) + `</div>`;
+  h += `<div class="card"><h2>2 · Local models (free, 100% on this machine)</h2>`;
+  for (const srv of s.local) {
+    h += `<h3>${esc(srv.name)}</h3>`;
+    if (!srv.running) { h += `<p class="warn">${esc(srv.note)} <a href="${esc(srv.install)}">Install ${esc(srv.name)}</a>, start it, then reload this page.</p>`; continue; }
+    if (!srv.models.length) { h += `<p class="warn">${esc(srv.note)}</p>`; continue; }
+    h += `<p class="ok">✓ Running with ${srv.models.length} model(s).</p>
+      <select id="m-${srv.id}">${srv.models.map(m =>
+        `<option value="${esc(m.id)}">${esc(m.id)} — ${esc(m.assessment.level)}</option>`).join("")}</select>
+      <p><small id="n-${srv.id}"></small></p>
+      <button onclick="useLocal('${srv.id}')">Test this model and use it</button> <span id="r-${srv.id}"></span>`;
+  }
+  h += `</div>`;
+  h += `<div class="card"><h2>3 · Provider key (OpenRouter, OpenCode Zen…)</h2>
+    <p>Add one on the library's <a href="/">Model providers</a> page; it joins only after passing the same tool-use test.</p></div>`;
+  h += `<div class="card"><h2>Done?</h2><button onclick="finish()">Finish setup and open the library</button></div>`;
+  document.getElementById("app").innerHTML = h;
+  for (const srv of s.local) {
+    const sel = document.getElementById("m-" + srv.id);
+    if (!sel) continue;
+    const show = () => { const m = srv.models.find(x => x.id === sel.value);
+      document.getElementById("n-" + srv.id).textContent = m ? m.assessment.note : ""; };
+    sel.onchange = show; show();
+  }
+}
+async function useLocal(server) {
+  const model = document.getElementById("m-" + server).value;
+  const out = document.getElementById("r-" + server);
+  out.textContent = "Running the tool-use test (can take a minute on a local model)…";
+  const r = await api("/api/setup/local", {server, model});
+  out.innerHTML = r.error ? `<span class="bad">${esc(r.error)}</span>`
+    : r.ok ? `<span class="ok">✓ ${esc(r.note || "Ready — 100% local sketching is on.")}</span>`
+    : `<span class="bad">✗ ${esc(r.note || "This model cannot drive the sketch tools.")} Try a larger model, Claude Code, or a provider key.</span>`;
+}
+async function finish() { await api("/api/setup/done", {}); location.href = "/"; }
+render();
+</script></body></html>

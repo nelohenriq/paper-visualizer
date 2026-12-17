@@ -16,6 +16,7 @@ import { classify, lookupS2, uploadId } from "./resolve.mjs";
 import { paperPreview, describeStep } from "./preview.mjs";
 import { estimateTokens, median } from "./estimate.mjs";
 import * as P from "./providers.mjs";
+import { detectLocalServers, localProvider } from "./local-models.mjs";
 import { isCategory } from "./categories.mjs";
 import { translateSketch, freeModel } from "./translate.mjs";
 import { discoverStale } from "./discover-lib.mjs";
@@ -277,6 +278,31 @@ async function pump() {
   } }
 }
 
+
+// ---- first-run guided setup (P1): detect Claude Code + local models (Ollama / LM Studio) ----
+// Local models join as ordinary providers (localhost, dummy key "local") and must pass the
+// same tool-use probe; weak models are reported honestly, never silently offered.
+const setupDoneFile = join(workDir, "setup-done");
+async function setupView() {
+  const local = await detectLocalServers();
+  return { firstRun: !existsSync(setupDoneFile),
+    claude: { found: MODELS.some(m => m.note !== "Claude Code CLI not found"),
+              modelsOk: MODELS.some(m => m.ok) },
+    local, providers: providers.map(P.publicView), demo: "papers/1706.03762.html" };
+}
+async function setupLocal(body, res) {
+  const wanted = localProvider(String(body.server || ""), String(body.model || ""));
+  if (!wanted.model) return send(res, 400, { error: "Pick a local model first." });
+  const v = P.validate(wanted, providers.find(p => p.baseUrl === wanted.baseUrl && p.model === wanted.model));
+  if (v.error) return send(res, 400, { error: v.error });
+  const existing = providers.find(p => p.id === v.value.id);
+  if (existing) Object.assign(existing, v.value); else providers.push(v.value);
+  const p = existing || v.value;
+  await P.save(providersFile, providers);
+  await probe(p); // ping + tool-use test, same gate as cloud providers
+  return send(res, 200, P.publicView(p));
+}
+
 // /api/providers/<action>: save (and check), test, remove, models (list what a provider offers)
 async function providerApi(action, body, res) {
   const existing = providers.find(p => p.id === String(body.id || ""));
@@ -342,6 +368,8 @@ createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
   if (url.pathname === "/api/health") return send(res, 200, { ok: true, local: true });
   if (url.pathname === "/api/models") return send(res, 200, allModels());
+  if (url.pathname === "/setup") { try { return send(res, 200, await readFile(join(repo, "paper-sketch/setup.html")), "text/html; charset=utf-8"); } catch { return send(res, 404, "not found", "text/plain"); } }
+  if (url.pathname === "/api/setup" && req.method === "GET") return send(res, 200, await setupView());
   if (url.pathname === "/api/providers") return send(res, 200, { providers: providers.map(P.publicView), presets: P.PRESETS });
   if (url.pathname === "/api/preview") { // the parsed paper at a glance, for the waiting panel; only for a paper in the queue
     const job = jobs.findLast(j => j.id === url.searchParams.get("id") && j.paperTokens);
@@ -391,6 +419,8 @@ createServer(async (req, res) => {
       if (!jobs.some(j => j.id === c.id && active(j))) jobs.push({ ...c, key: String(++seq), status: "queued", queued: new Date().toISOString(), log: "" });
       persist(); pump(); return send(res, 202, { id: c.id });
     }
+    if (url.pathname === "/api/setup/local") return setupLocal(body, res);
+    if (url.pathname === "/api/setup/done") { await mkdir(workDir, { recursive: true }); await writeFile(setupDoneFile, new Date().toISOString() + "\n"); return send(res, 200, { ok: true }); }
     if (url.pathname.startsWith("/api/providers/")) return providerApi(url.pathname.slice(15), body, res);
     if (url.pathname === "/api/translate") { // {id, provider}: translate one sketch in the background; GET /api/translate?id= follows it
       const id = String(body.id || ""), saved = providerOf(String(body.provider || ""));
@@ -434,7 +464,7 @@ createServer(async (req, res) => {
     const target = (await stat(file)).isDirectory() ? join(file, "index.html") : file;
     send(res, 200, await readFile(target), TYPES[extname(target)] || "application/octet-stream");
   } catch { send(res, 404, "not found", "text/plain"); }
-}).listen(port, "127.0.0.1", () => { console.log(`library at http://localhost:${port}  (Ctrl+C to stop)`); pump(); });
+}).listen(port, process.env.PS_HOST || "127.0.0.1", () => { console.log(`library at http://localhost:${port}  (Ctrl+C to stop)`); pump(); });
 
 // Ctrl+C or a stop signal: Claude's process goes with the server (it can't be resumed anyway), and the queue is saved
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { persist(); for (const c of children.values()) c.kill(); process.exit(0); });

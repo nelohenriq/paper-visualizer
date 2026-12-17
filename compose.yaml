@@ -1,0 +1,13 @@
+# docker compose up --build   →   http://localhost:8000/setup
+services:
+  paper-visualizer:
+    build: .
+    ports: ["8000:8000"]
+    volumes:
+      - hf-cache:/root/.cache/huggingface   # Docling models, downloaded once
+      - work:/app/.work                     # job queue + provider keys (local only)
+      - sketches:/app/paper-sketches        # your library
+    # To use Ollama/LM Studio running on the host, uncomment (Linux) and point the
+    # setup page at it; on Docker Desktop host.docker.internal works out of the box.
+    # extra_hosts: ["host.docker.internal:host-gateway"]
+volumes: { hf-cache: {}, work: {}, sketches: {} }
