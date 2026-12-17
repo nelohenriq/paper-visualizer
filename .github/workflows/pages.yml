@@ -1,4 +1,5 @@
-# Builds the paper library from paper-sketches/*.json and deploys it to GitHub Pages.
+# Builds the public example gallery from paper-sketches/*.json and deploys it to GitHub Pages.
+# Private uploads (upload_*, s2_*) are excluded from the public gallery; they stay local-only.
 name: Deploy paper library
 
 on:
@@ -32,10 +33,23 @@ jobs:
           node-version: 22
       - name: Test
         run: node tests/test-site.mjs && node tests/test-discover.mjs && node tests/test-categories.mjs && node tests/test-translate.mjs
+      - name: Stage public gallery sketches (exclude private uploads)
+        run: |
+          mkdir -p gallery-sketches/pt
+          for f in paper-sketches/*.json; do
+            case "$(basename "$f")" in
+              upload_*|s2_*) echo "excluding private upload: $f" ;;
+              *) cp "$f" gallery-sketches/ ;;
+            esac
+          done
+          for f in paper-sketches/pt/*.json; do
+            [ -e "gallery-sketches/$(basename "$f")" ] && cp "$f" gallery-sketches/pt/
+          done
+          ls gallery-sketches
       - name: Build the site
-        run: node paper-sketch/build-site.mjs paper-sketches site
+        run: node paper-sketch/build-site.mjs gallery-sketches site
       - name: Fetch Discover suggestions (never fails the deploy)
-        run: node paper-sketch/fetch-discover.mjs paper-sketches site/discover.json || echo "discover fetch failed; page shows a notice"
+        run: node paper-sketch/fetch-discover.mjs gallery-sketches site/discover.json || echo "discover fetch failed; page shows a notice"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
