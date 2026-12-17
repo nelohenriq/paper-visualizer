@@ -1,5 +1,42 @@
 # Paper Visualizer
 
+**Turn any research paper into a hand-drawn explainer sketch.**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node 22+](https://img.shields.io/badge/node-22%2B-brightgreen.svg)
+![Local-first](https://img.shields.io/badge/local--first-yes-orange.svg)
+![Local models: coming in P1](https://img.shields.io/badge/local%20models%20(Ollama%2FLM%20Studio)-coming%20soon-lightgrey.svg)
+
+Paste an arXiv link and get a scoreboard of the headline numbers, the
+big-picture flow, one drawn frame per method component, the results table,
+limitations and a glossary — every claim and number taken from the paper
+itself. Sketches live in a local library you can search, study and browse,
+with a Discover page of new arXiv and Hugging Face papers.
+
+**▶ Try it in your browser:** [example gallery](https://nelohenriq.github.io/paper-visualizer/)
+— 13 ready-made sketches (including *Attention Is All You Need*), no install,
+no account. *(Live once the repository is public and GitHub Pages is enabled.)*
+
+<!-- TODO(screenshots): capture from the local library (npm run serve) and
+     commit under docs/images/, then uncomment:
+![A sketch](docs/images/sketch.png)
+![The library](docs/images/library.png)
+![Discover](docs/images/discover.png)
+     Capture at 1600px wide: (1) the 1706.03762 sketch page top (scoreboard +
+     big picture), (2) the library home with search + categories,
+     (3) the Discover page. Hero GIF: record pasting an arXiv link into
+     "Sketch it" and the finished sketch opening (15–30s, docs/images/hero.gif).
+     Do not use mockups — real captures only. -->
+
+**Install (today, honest version):** you need Node.js 22+, Python 3.12 for the
+local Docling parser, and either Claude Code signed in or your own provider
+key (OpenRouter / OpenCode Zen / any Anthropic Messages endpoint). Clone,
+create the parser venv, copy `paper-sketch/` into `~/.claude/skills/`, run
+`npm run serve`. Full steps below. A one-command installer and local-model
+detection (Ollama / LM Studio) are planned next.
+
+---
+
 Turn research papers into hand-drawn, Excalidraw-style explainer sketches, and keep them in a local library you can search, study and browse.
 
 Each sketch answers "what does this paper do and did it work?" without reading it: a scoreboard of headline numbers, the big-picture flow, one drawn frame per method component with sticky notes and equations, the main results table, limitations and a glossary. Every claim and number comes from the paper itself.
