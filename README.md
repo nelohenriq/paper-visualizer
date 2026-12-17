@@ -15,18 +15,13 @@ with a Discover page of new arXiv and Hugging Face papers.
 
 **▶ Try it in your browser:** [example gallery](https://nelohenriq.github.io/paper-visualizer/)
 — 13 ready-made sketches (including *Attention Is All You Need*), no install,
-no account. *(Live once the repository is public and GitHub Pages is enabled.)*
+no account.
 
-<!-- TODO(screenshots): capture from the local library (npm run serve) and
-     commit under docs/images/, then uncomment:
-![A sketch](docs/images/sketch.png)
-![The library](docs/images/library.png)
-![Discover](docs/images/discover.png)
-     Capture at 1600px wide: (1) the 1706.03762 sketch page top (scoreboard +
-     big picture), (2) the library home with search + categories,
-     (3) the Discover page. Hero GIF: record pasting an arXiv link into
-     "Sketch it" and the finished sketch opening (15–30s, docs/images/hero.gif).
-     Do not use mockups — real captures only. -->
+![A sketch: Attention Is All You Need](docs/images/attention-is-all-you-need.svg)
+
+![Discover: what to sketch next](docs/images/discover.svg)
+
+![Map of your library](docs/images/library-map.svg)
 
 **Install — one command:**
 
