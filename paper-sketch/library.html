@@ -349,6 +349,7 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     <span id="theme" role="group" aria-label="Theme"><button type="button" data-theme="chalk">Chalk</button><button type="button" data-theme="paper">Paper</button></span></div>
   <aside id="nav" aria-label="Papers by category">
     <div><h1><span>Paper Sketches</span></h1><p class="count" id="count"></p></div>
+    <div id="publish" hidden></div>
     <input id="q" type="search" placeholder="Search your sketches  ( / )" aria-label="Search your sketches" autocomplete="off">
     <nav class="views" aria-label="Views">
       <a class="paper disc-link" href="#discover" data-id="discover">✎ Discover: what to sketch next</a>
@@ -470,6 +471,28 @@ main a[target="_blank"] { display: inline-flex; align-items: center; min-height:
     return el; };
   const api = (path, body) => fetch("api/" + path, { method: "POST", headers: { "content-type": "application/json", "x-paper-sketch": "1" }, body: JSON.stringify(body) })
     .then(async r => ({ status: r.status, ...(await r.json().catch(() => ({}))) }));
+  // ---- publish: sketches generated here only reach the public gallery once committed + pushed ----
+  async function refreshPublish(note) {
+    const box = $("publish");
+    if (!local) { box.hidden = true; return; }
+    const s = await fetch("api/publish", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+    if (!s?.available || !s.pending.length) { box.hidden = !note; box.replaceChildren(...(note ? [h("p", { class: "count" }, note)] : [])); return; }
+    const n = s.count, list = s.pending.map(p => `• ${p.title}${p.pt ? " (PT)" : ""} — ${p.state}`).join("\n");
+    const btn = h("button", { type: "button", class: "go" }, "Publicar agora");
+    const msg = h("span", { class: "prompt" }, note || "");
+    btn.addEventListener("click", async () => {
+      if (!confirm(`Publicar ${n} paper(s) na galeria pública?\n\n${list}\n\nIsto faz git add + commit + push destes sketches (nunca os uploads privados).`)) return;
+      btn.disabled = true; msg.textContent = "A publicar…";
+      const r = await api("publish", {}).catch(() => null);
+      refreshPublish(r?.ok ? r.message : (r?.error || "O servidor local não respondeu."));
+    });
+    box.hidden = false;
+    box.replaceChildren(
+      h("p", { class: "count" }, `📤 ${n} paper(s) por publicar`),
+      h("ul", {}, s.pending.map(p => h("li", {}, p.title + (p.pt ? " (PT)" : "")))),
+      h("div", { class: "row" }, btn, msg));
+  }
+  refreshPublish();
   async function requestSketch(id, note) {
     note.textContent = "Sending…";
     try {
