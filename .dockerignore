@@ -1,0 +1,7 @@
+.git
+.work
+site
+paper-sketch/.venv
+node_modules
+tests/out
+paper-sketches/*.html
