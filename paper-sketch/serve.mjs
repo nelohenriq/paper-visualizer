@@ -20,6 +20,7 @@ import { detectLocalServers, localProvider } from "./local-models.mjs";
 import { isCategory } from "./categories.mjs";
 import { translateSketch, freeModel } from "./translate.mjs";
 import { discoverStale } from "./discover-lib.mjs";
+import { pendingSketches, publishSketches } from "./publish.mjs";
 import { restoreJobs, readJobs, writeJobs } from "./jobstore.mjs";
 
 const repo = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -385,6 +386,7 @@ createServer(async (req, res) => {
   if (url.pathname === "/api/interests" && req.method === "GET") return send(res, 200, interestsView());
   if (url.pathname === "/api/translate" && req.method === "GET") return send(res, 200, translations.get(url.searchParams.get("id")) || { status: "none" });
   if (url.pathname === "/api/jobs") return send(res, 200, jobs.map(({ log, ...j }) => ({ ...j, tail: j.status === "failed" ? log.slice(-600) : "" })));
+  if (url.pathname === "/api/publish" && req.method === "GET") return send(res, 200, pendingSketches(repo)); // sketches waiting to reach the public gallery
   if (url.pathname.startsWith("/api/") && req.method === "POST") {
     if (!allowed(req)) return send(res, 403, { error: "Requests are only accepted from this library page." });
     if (url.pathname === "/api/upload") { // the raw PDF bytes; its file name in x-filename (URI-encoded)
@@ -418,6 +420,10 @@ createServer(async (req, res) => {
       if (existsSync(fileFor(c.id))) return send(res, 409, { error: "Already sketched.", id: c.id });
       if (!jobs.some(j => j.id === c.id && active(j))) jobs.push({ ...c, key: String(++seq), status: "queued", queued: new Date().toISOString(), log: "" });
       persist(); pump(); return send(res, 202, { id: c.id });
+    }
+    if (url.pathname === "/api/publish") { // add + commit + push the pending sketches (UI confirms first; never force)
+      const r = publishSketches(repo);
+      return send(res, r.ok ? 200 : 502, r);
     }
     if (url.pathname === "/api/setup/local") return setupLocal(body, res);
     if (url.pathname === "/api/setup/done") { await mkdir(workDir, { recursive: true }); await writeFile(setupDoneFile, new Date().toISOString() + "\n"); return send(res, 200, { ok: true }); }
